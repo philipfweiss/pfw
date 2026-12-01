@@ -62,13 +62,14 @@ token cannot write DNS, so this is the one remaining dashboard step:
 ## The autoportrait playground (philipweiss.net/autoportrait)
 
 The playground from github.com/philipfweiss/autoportrait is hosted as static
-files under `web/public/autoportrait/`. To refresh it after engine changes:
+assets under `web/public/autoportrait/`. Astro serves its HTML at `/autoportrait/`
+in development and in the static build. To refresh it after engine changes:
 
 ```bash
 cd ../autoportrait
 BASE_PATH=/autoportrait/ npm run build
-rm -rf ../pfw/web/public/autoportrait
-cp -R demo/dist ../pfw/web/public/autoportrait
+cp demo/dist/index.html ../pfw/web/src/assets/autoportrait.html
+rsync -a --delete --exclude=/index.html demo/dist/ ../pfw/web/public/autoportrait/
 cd ../pfw/web && npm run build
 npx wrangler pages deploy dist --project-name=philipweiss --branch=main
 ```

@@ -838,7 +838,6 @@ function resetRun() {
   cCB.clearRect(0, 0, W, H);
   stopAmbient();
   finished = false;
-  document.body.classList.remove("finished");
 }
 
 function paint() {
@@ -865,7 +864,6 @@ function finish() {
   cCB.fillRect(0, 0, W, H);
   compose(1);
   repaintBtn.disabled = false;
-  document.body.classList.add("finished");
   updateFavicon(performance.now(), true);
   setupAmbient();
 }
@@ -883,10 +881,4 @@ function init() {
   else setTimeout(paint, 500);
 }
 
-repaintBtn.addEventListener("click", () => {
-  if (reducedMotion) {
-    skipToEnd();
-    return;
-  }
-  paint();
-});
+repaintBtn.addEventListener("click", paint);
