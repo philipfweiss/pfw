@@ -864,6 +864,7 @@ function finish() {
   cCB.fillRect(0, 0, W, H);
   compose(1);
   repaintBtn.disabled = false;
+  document.getElementById("portrait-actions").removeAttribute("inert");
   updateFavicon(performance.now(), true);
   setupAmbient();
 }
