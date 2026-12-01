@@ -115,6 +115,9 @@ canvas#painting {
   gap: 1.4rem;
   margin-top: 2.2rem;
 }
+.actions[inert] {
+  visibility: hidden;
+}
 button.repaint {
   position: relative;
   font-family: var(--font-serif);
