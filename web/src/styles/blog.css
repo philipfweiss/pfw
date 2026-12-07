@@ -9,6 +9,16 @@
   outline: 2px solid var(--rubric);
   outline-offset: 4px;
 }
+
+/* A stamp press alternates between counts, progress, and a round equation.
+   Reserve their wrapped height so adjacent boards and controls stay put. */
+.blog-reader .stamp-card .boards {
+  grid-template-rows: auto minmax(max(var(--step-size), 2.32rem), auto);
+}
+.blog-reader .stamp-card .round-controls {
+  grid-template-rows: auto minmax(2lh, auto);
+}
+
 .blog-skip {
   position: fixed;
   inset: .5rem auto auto .5rem;
