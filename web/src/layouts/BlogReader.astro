@@ -1,0 +1,56 @@
+---
+import type { CollectionEntry } from "astro:content";
+import Base from "./Base.astro";
+import BlogContents from "../components/BlogContents.astro";
+import "@fontsource-variable/eb-garamond/wght-italic.css";
+import "../styles/blog.css";
+
+interface Props {
+  post: CollectionEntry<"blog"> | null;
+  posts: CollectionEntry<"blog">[];
+}
+
+const { post, posts } = Astro.props;
+const data = post?.data;
+const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+---
+
+<Base
+  title={`${data?.title ?? "Blog"} | Philip Weiss`}
+  description={data?.description ?? data?.title ?? "Philip Weiss’s blog."}
+  articlePath={post ? `/blog/${post.id}/` : undefined}
+>
+  <div class="blog-reader">
+    <a class="blog-skip" href="#article">Skip to article</a>
+    <aside class="blog-rail" aria-label="Blog index">
+      <header class="blog-mast">
+        <a class="blog-author" href="/">Philip Weiss</a>
+        <a class="blog-name" href="/blog/">Blog</a>
+      </header>
+      {posts.length > 0 && <>
+        <div class="blog-desktop-contents">
+          <p class="blog-contents-label">Contents</p>
+          <BlogContents posts={posts} current={post?.id} />
+        </div>
+        <details class="blog-mobile-contents">
+          <summary>Contents</summary>
+          <BlogContents posts={posts} current={post?.id} />
+        </details>
+      </>}
+    </aside>
+    <main id="article" class="blog-page" tabindex="-1">
+      {data ? (
+        <article class="blog-article">
+          <header class="blog-head">
+            <time datetime={data.date.toISOString().slice(0, 10)}>{longDate.format(data.date)}</time>
+            <h1>{data.title}</h1>
+            {data.description && <p>{data.description}</p>}
+          </header>
+          <div class="blog-prose"><slot /></div>
+        </article>
+      ) : (
+        <div class="blog-head"><h1>Blog</h1><p>No posts yet.</p></div>
+      )}
+    </main>
+  </div>
+</Base>

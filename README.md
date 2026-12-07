@@ -18,6 +18,13 @@ cd api && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt \
   && .venv/bin/uvicorn main:app --port 8001   # api on localhost:8001
 ```
 
+## Blog
+
+Add a Markdown or MDX file to `web/src/content/blog/` with a `title` and `date`
+in its front matter. The filename sets the post’s URL under `/blog/`.
+An optional `description` appears beneath the title. Set `draft: true` to
+preview a post in the dev server and omit its page from production builds.
+
 ## The portrait
 
 `web/public/portrait.jpg` is the painting; `web/public/portrait-mask.png` is its
