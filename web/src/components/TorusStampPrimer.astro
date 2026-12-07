@@ -1,0 +1,95 @@
+---
+import type { ComponentProps } from "astro/types";
+import TorusStampCard from "./TorusStampCard.astro";
+
+type Props = Pick<ComponentProps<typeof TorusStampCard>, "stamp">;
+const { stamp } = Astro.props;
+---
+<div class="stamp-primer">
+  <slot />
+  <label class="close-up-option" hidden>
+    <input type="checkbox" id="show-stamp-close-ups" autocomplete="off" />
+    Show board close-ups
+  </label>
+</div>
+<div class="stamp-example">
+  <TorusStampCard stamp={stamp} primer />
+</div>
+
+<style>
+  .stamp-primer { grid-area: primer; max-width: 46rem; }
+  .stamp-primer :global(p) { margin: 0 0 .8em; }
+  .stamp-primer :global(p:last-child) { margin-bottom: 0; }
+  .close-up-option:not([hidden]) {
+    position: fixed;
+    right: max(.75rem, env(safe-area-inset-right));
+    bottom: max(.75rem, env(safe-area-inset-bottom));
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.75rem;
+    padding: .4rem .75rem;
+    border: 1px solid var(--rule);
+    border-radius: .4rem;
+    background: var(--paper);
+    box-shadow: 0 2px 8px rgb(0 0 0 / .1);
+    cursor: pointer;
+    font: 500 .9rem/1.4 var(--font-sans);
+  }
+  .close-up-option input { width: 1rem; height: 1rem; accent-color: var(--ink); }
+  .close-up-option input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  @media print { .close-up-option:not([hidden]) { display: none; } }
+  :global(.blog-reader-wide:not([data-stamp-close-ups]) .stamp-card .stamp-close-up),
+  :global(.blog-reader-wide:not([data-stamp-close-ups]) .stamp-card .detail-map) { display: none; }
+  @container (min-width: 38.25rem) {
+    :global(.blog-reader-wide:not([data-stamp-close-ups]) .drawing-instruction) { height: 1.41rem; }
+    :global(.blog-reader-wide:not([data-stamp-close-ups]) [data-custom-board] .stamp-diagram) { min-height: 1.41rem; }
+  }
+  .stamp-primer :global(.stamp-operation) { margin: 1.15rem 0; padding: 1rem 1.2rem; background: #fff4b6; }
+  .stamp-primer :global(var) { font-family: "STIX Two Text", "Cambria Math", Georgia, serif; }
+  .stamp-primer :global(.example-right) { display: none; }
+  .stamp-example { grid-area: example; width: min(100%, 21rem); align-self: start; justify-self: end; margin: 0; }
+  :global(.blog-reader-wide) {
+    --paper: #fff;
+    --paper-deep: #f5f5f5;
+    --ink: #111;
+    --faded: #484848;
+    --rule: #cfcfcf;
+    --rubric: #111;
+    --highlight: #eee;
+    --mast-measure: 70rem;
+    color: var(--ink);
+    background: #fff;
+    font-family: var(--font-sans);
+  }
+  :global(.blog-reader-wide .blog-rail) { background: white; font-family: var(--font-sans); }
+  :global(.blog-reader-wide .blog-author) { font-size: 1.04rem; font-weight: 650; letter-spacing: 0; }
+  :global(.blog-reader-wide .blog-name) { font-size: .92rem; text-transform: none; letter-spacing: 0; }
+  :global(.blog-reader-wide .blog-mobile-contents summary) { font-size: .9rem; }
+  :global(.blog-reader-wide .blog-page) { padding-block: clamp(1.65rem, 3vw, 2.9rem) 5rem; }
+  :global(.blog-reader-wide .blog-article) {
+    display: grid;
+    grid-template-areas: "heading" "primer" "example" "collection";
+    max-width: 70rem;
+  }
+  :global(.blog-reader-wide .blog-prose) { display: contents; font: 400 1rem/1.58 var(--font-sans); }
+  :global(.blog-reader-wide .blog-head) { grid-area: heading; margin: 0 0 1.4rem; text-align: left; }
+  :global(.blog-reader-wide .blog-head time) { margin-bottom: .45rem; color: var(--faded); font-size: .8rem; letter-spacing: 0; text-transform: none; }
+  :global(.blog-reader-wide .blog-head h1) { margin: 0; font: 700 clamp(2rem, 3.6vw, 3rem)/1.1 var(--font-sans); letter-spacing: -.045em; text-wrap: initial; }
+  :global(.stamp-collection) { grid-area: collection; min-width: 0; }
+  :global(.blog-prose > .stamp-collection) { margin: clamp(2.35rem, 4vw, 3.75rem) 0 0; }
+  :global(.stamp-collection > h2) { margin: 0 0 .5rem; text-align: center; font: 700 clamp(1.6rem, 2.5vw, 2.15rem)/1.2 var(--font-sans); letter-spacing: -.035em; }
+  @container (min-width: 51rem) {
+    .stamp-primer :global(.example-right) { display: inline; }
+    .stamp-primer :global(.example-below) { display: none; }
+    :global(.blog-reader-wide .blog-article) {
+      grid-template-columns: minmax(0, 1.8fr) minmax(15rem, 1fr);
+      grid-template-areas: "heading heading" "primer example" "collection collection";
+      column-gap: clamp(2rem, 5vw, 5.5rem);
+    }
+  }
+  @container (max-width: 50.999rem) {
+    .stamp-example { width: min(100%, 18rem); justify-self: center; margin-top: 1.5rem; }
+  }
+</style>

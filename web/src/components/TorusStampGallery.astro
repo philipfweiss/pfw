@@ -1,0 +1,27 @@
+---
+import stamps from "../data/torus-stamps.json";
+import CustomTorusStamp from "./CustomTorusStamp.astro";
+import TorusStampCard from "./TorusStampCard.astro";
+---
+
+<CustomTorusStamp />
+<div class="stamp-gallery">
+  <div class="stamp-grid">
+    {stamps.map(stamp => <TorusStampCard stamp={stamp} />)}
+  </div>
+</div>
+
+<style>
+  .stamp-gallery { container-type: inline-size; }
+  .stamp-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.75rem clamp(1.25rem, 3cqw, 2.5rem);
+  }
+  @container (min-width: 34rem) {
+    .stamp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container (min-width: 52rem) {
+    .stamp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+</style>

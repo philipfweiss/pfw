@@ -1,0 +1,35 @@
+---
+title: Torus Stamp Playground
+date: 2026-12-07
+wide: true
+---
+
+import TorusStampPrimer from "../../components/TorusStampPrimer.astro";
+import TorusStampGallery from "../../components/TorusStampGallery.astro";
+import TorusStampShape from "../../components/TorusStampShape.astro";
+import stamps from "../../data/torus-stamps.json";
+
+export const initialStamp = stamps.find(stamp => stamp.id === "diamond-lattice");
+
+<TorusStampPrimer stamp={initialStamp}>
+  <p>I am interested in algebraic structures with complex identity elements. While exploring <a href="https://mathoverflow.net/questions/518451/which-algebraic-structures-have-surprisingly-complicated-identity-elements">this question on MathOverflow</a>, I came across the remarkable <strong>torus stamp groups</strong>.</p>
+
+  <aside class="stamp-operation" id="stamp-product" aria-label="How to combine stamps">
+    <p>Let’s define a <strong>Stamp</strong> as any pattern of marked squares. Our playground is an <var>n</var> × <var>n</var> board with opposite edges identified, the discrete torus <math aria-label="the integers modulo n, squared"><msup><mrow><mo>(</mo><mi>ℤ</mi><mo>/</mo><mi>n</mi><mi>ℤ</mi><mo>)</mo></mrow><mn>2</mn></msup></math>. Each square holds a value in the two-element field 𝔽₂, with 0 for blank and 1 for marked.</p>
+    <p>To combine stamps <var>A</var> and <var>B</var>, take a fresh board. Press <var>B</var> at each mark of <var>A</var>, aligning its origin with that square. Wrap around the edges. Hits add in 𝔽₂, where 1 + 1 = 0, so only squares hit an odd number of times stay marked.</p>
+  </aside>
+
+  <p>Round 0 is a single marked square at the origin. Choose a stamp and keep applying it. On a torus with odd side length, the patterns in rounds 1 onward form a cyclic <a href="https://en.wikipedia.org/wiki/Group_(mathematics)">group</a> under stamping. For a fixed torus, the stamp determines this group. When you combine two rounds, their round numbers add. For example, if you press a round 12 pattern into a round 37 one, you’ll get a round 49 pattern.</p>
+
+  <p>The torus stamp group <span class="example-right">to the right</span><span class="example-below">below</span> starts with this stamp&nbsp;<TorusStampShape name={initialStamp.name} cells={initialStamp.cells} inline />.</p>
+
+  <p>For the stamps in the gallery, round 0 lies outside the cycle. In the example shown here, round 127 is the identity. If you press it into any other round <var>R</var>, you get <var>R</var> back.</p>
+
+  <p>I built this visualization so you can play around with these beautiful stamp groups.</p>
+
+</TorusStampPrimer>
+
+<section class="stamp-collection" aria-labelledby="stamp-playground">
+  <h2 id="stamp-playground">Stamp Playground</h2>
+  <TorusStampGallery />
+</section>

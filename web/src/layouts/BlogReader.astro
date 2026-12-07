@@ -20,7 +20,7 @@ const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone:
   description={data?.description ?? data?.title ?? "Philip Weiss’s blog."}
   articlePath={post ? `/blog/${post.id}/` : undefined}
 >
-  <div class="blog-reader">
+  <div class:list={["blog-reader", { "blog-reader-wide": data?.wide }]}>
     <a class="blog-skip" href="#article">Skip to article</a>
     <aside class="blog-rail" aria-label="Blog index">
       <header class="blog-mast">

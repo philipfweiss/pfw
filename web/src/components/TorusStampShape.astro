@@ -1,0 +1,33 @@
+---
+interface Props {
+  name: string;
+  cells: number[][];
+  inline?: boolean;
+}
+
+const { name, cells, inline = false } = Astro.props;
+const xs = [0, ...cells.map(([x]) => x)];
+const ys = [0, ...cells.map(([, y]) => y)];
+const left = Math.min(...xs);
+const top = Math.min(...ys);
+const width = Math.max(...xs) - left + 1;
+const height = Math.max(...ys) - top + 1;
+const units = Math.max(6, width + 1, height + 1);
+const viewBox = [left + (width - units) / 2, top + (height - units) / 2, units, units].join(" ");
+const markedOrigin = cells.some(([x, y]) => x === 0 && y === 0);
+const coordinates = cells.map(([x, y]) => `(${x}, ${y})`).join(", ");
+---
+
+<svg class:list={["stamp-shape", { inline }]} viewBox={viewBox} role="img" aria-label={inline ? `${name} stamp` : `${name} stamp. Offsets from the origin, with x increasing right and y increasing down: ${coordinates}.`}>
+  {cells.map(([x, y]) => (
+    <rect x={x + 0.035} y={y + 0.035} width=".93" height=".93" />
+  ))}
+  <circle class:list={["origin", { marked: markedOrigin }]} cx=".5" cy=".5" r=".23" />
+</svg>
+
+<style>
+  .stamp-shape { display: block; width: 4rem; height: 4rem; fill: var(--ink); }
+  .stamp-shape.inline { display: inline-block; width: 1.55em; height: 1.55em; vertical-align: middle; }
+  .origin { fill: none; stroke: var(--ink); stroke-width: .14; }
+  .origin.marked { stroke: white; }
+</style>

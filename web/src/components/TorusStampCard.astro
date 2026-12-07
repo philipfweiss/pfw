@@ -1,0 +1,300 @@
+---
+import TorusStampShape from "./TorusStampShape.astro";
+import TorusIdentityMark from "./TorusIdentityMark.astro";
+
+interface Props {
+  stamp: {
+    id: string;
+    name: string;
+    cells: number[][];
+    counts?: Record<string, number>;
+  };
+  custom?: boolean;
+  primer?: boolean;
+}
+
+const { stamp, custom = false, primer = false } = Astro.props;
+const id = primer ? `primer-${stamp.id}` : stamp.id;
+const counts = stamp.counts;
+const sizes = primer ? [127] : [127, 255, 511, 1023];
+const helpId = `round-help-${id}`;
+---
+
+<article class="stamp-card" data-primer={primer ? "" : undefined} data-torus-card={custom ? undefined : ""} data-custom-board={custom ? "" : undefined} data-drawn={custom ? "" : undefined} data-at-identity={custom ? undefined : ""} data-cells={JSON.stringify(stamp.cells)} aria-labelledby={`name-${id}`}>
+  <h3 class:list={{ "sr-only": custom }} id={`name-${id}`}>{stamp.name}</h3>
+  <div class="stamp-diagram">
+    {!custom && <TorusStampShape name={stamp.name} cells={stamp.cells} />}
+    <div class="stamp-close-up" hidden role="img" aria-label={`Cell close-up for ${stamp.name}`}>
+      <canvas class="stamp-detail" width="288" height="288" aria-hidden="true"></canvas>
+      <span>Board close-up</span>
+    </div>
+  </div>
+
+  <div class="boards" aria-live="polite">
+    {counts && sizes.map(size => (
+      <figure data-side={size}>
+        <img
+          src={`/torus-stamps/${stamp.id}/${size}.png`}
+          width={size}
+          height={size}
+          alt={`Group identity of ${stamp.name} on a ${size} by ${size} torus.`}
+          loading={primer ? "eager" : "lazy"}
+          decoding="async"
+        />
+        <figcaption>{counts[size].toLocaleString("en-US")} marked {counts[size] === 1 ? "square" : "squares"}</figcaption>
+      </figure>
+    ))}
+    <figure class="round-board">
+      <canvas width="1" height="1" role="img"></canvas>
+      <figcaption></figcaption>
+    </figure>
+    <div class="detail-map" aria-hidden="true"><span class="detail-outline" hidden></span></div>
+    <span class="board-message" role="status"></span>
+    <div data-board-nav hidden role="group" aria-label={`${stamp.name} round navigation`}>
+      <button type="button" data-step="-1" aria-label={`Previous round for ${stamp.name}`} title="Previous round">←</button>
+      <button type="button" data-step="1" aria-label={`Next round for ${stamp.name}`} title="Next round">→</button>
+    </div>
+  </div>
+
+  {!primer && <fieldset>
+    <legend class="sr-only">{stamp.name} board size</legend>
+    {sizes.map(size => (
+      <label>
+        <input type="radio" name={`side-${id}`} value={size} checked={size === 127} autocomplete="off" />
+        <span>{size}</span>
+      </label>
+    ))}
+  </fieldset>}
+
+  <form class="round-controls" aria-label={`${stamp.name} rounds`} hidden>
+    <div class="round-equation">
+      <label class="current-round" for={`round-${id}`}>
+        Round
+        <input data-round-a id={`round-${id}`} aria-label={`Current round for ${stamp.name}`} type="number" min="1" max="127" step="1" value="127" inputmode="numeric" autocomplete="off" required />
+      </label>
+      <span aria-hidden="true">+</span>
+      <input data-round-b aria-label={`Rounds to add for ${stamp.name}`} type="number" min="1" max="127" step="1" value="1" inputmode="numeric" autocomplete="off" required />
+      <button type="submit" data-multiply aria-label={`Animate ${stamp.name} to round 1`} title="Animate to round 1">
+        <span aria-hidden="true">→</span> <span data-destination>1</span>
+      </button>
+      <span class="identity-actions">
+        <TorusIdentityMark helpId={helpId} />
+        <button type="button" data-return-identity hidden>Back to identity</button>
+      </span>
+    </div>
+    <output data-product-result aria-live="polite"></output>
+  </form>
+</article>
+
+<script>
+  import { setUpStampCard } from "../scripts/stamp-card";
+  document.querySelectorAll<HTMLElement>("[data-torus-card]").forEach(setUpStampCard);
+</script>
+
+<style>
+  .stamp-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    text-align: center;
+  }
+  h3 {
+    display: grid;
+    align-items: end;
+    flex: 1;
+    margin: 0;
+    font: 680 clamp(1.1rem, 2cqw, 1.35rem)/1.2 var(--font-sans);
+    letter-spacing: -.02em;
+  }
+  .stamp-diagram {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    margin: .4rem 0 .7rem;
+  }
+  .stamp-diagram :global(.stamp-shape) { grid-column: 2; }
+  .stamp-close-up {
+    grid-column: 3;
+    justify-self: end;
+    width: min(100%, 5.5rem);
+    color: var(--faded);
+    font: 500 .75rem/1.4 var(--font-sans);
+  }
+  .stamp-close-up[hidden] { display: block; visibility: hidden; }
+  .stamp-detail { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--rule); }
+  .detail-map {
+    grid-area: 1 / 1;
+    position: relative;
+    align-self: stretch;
+    pointer-events: none;
+    margin: 1px;
+  }
+  .detail-outline {
+    position: absolute;
+    outline: 1px solid #111;
+    box-shadow: 0 0 0 2px white;
+  }
+  .boards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: .15rem;
+    width: 100%;
+    --step-size: 2rem;
+  }
+  figure { display: none; grid-area: 1 / 1 / 3 / 2; grid-template-rows: subgrid; margin: 0; }
+  .stamp-card[data-primer]:not([data-drawn]) [data-side="127"],
+  .stamp-card:not([data-drawn]):has(input[value="127"]:checked) [data-side="127"],
+  .stamp-card:not([data-drawn]):has(input[value="255"]:checked) [data-side="255"],
+  .stamp-card:not([data-drawn]):has(input[value="511"]:checked) [data-side="511"],
+  .stamp-card:not([data-drawn]):has(input[value="1023"]:checked) [data-side="1023"],
+  .stamp-card[data-drawn] .round-board { display: grid; }
+  figure :is(img, canvas) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    background: white;
+    border: 1px solid var(--rule);
+  }
+  [data-side="127"] img, canvas[width="127"] { image-rendering: pixelated; }
+  figcaption, .board-message {
+    align-self: center;
+    color: var(--faded);
+    font: 400 .8rem/1.45 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  figcaption { grid-row: 2; min-height: 1.45em; }
+  .boards:has([data-board-nav]:not([hidden])) figcaption { margin-inline: var(--step-size); }
+  .board-message { grid-area: 2 / 1; margin-inline: var(--step-size); }
+  .board-message:empty { display: none; }
+  .boards:has(.board-message:not(:empty)) figcaption { visibility: hidden; }
+  [data-board-nav]:not([hidden]) {
+    grid-area: 2 / 1;
+    align-self: center;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  [data-step] {
+    width: var(--step-size);
+    min-height: var(--step-size);
+    padding: 0;
+    color: var(--faded);
+    background: transparent;
+    border-radius: 3px;
+    font: 1.1rem/1 var(--font-sans);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  [data-step]:hover { background: var(--paper-deep); color: var(--ink); }
+  [data-step]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  fieldset {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    border: 0;
+    padding: 2px;
+    margin: .5rem 0 0;
+    border-radius: 5px;
+    background: var(--paper-deep);
+  }
+  fieldset label {
+    position: relative;
+    display: block;
+    color: var(--faded);
+    font: 500 .81rem/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  fieldset input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  fieldset label span {
+    display: grid;
+    place-items: center;
+    min-width: 2.85rem;
+    min-height: 2rem;
+    border-radius: 3px;
+  }
+  fieldset label:hover span { background: var(--rule); color: var(--ink); }
+  input:checked + span { color: white; background: var(--ink); }
+  input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .round-controls:not([hidden]) {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: .25rem;
+    width: 100%;
+    margin-top: .35rem;
+    color: var(--faded);
+    font: 400 .8rem/1.3 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .round-equation { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .25rem; }
+  .current-round {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+  }
+  .round-controls output { color: var(--ink); }
+  .round-controls output:empty { display: none; }
+  [data-multiply] {
+    min-width: 3.8rem;
+    min-height: 2rem;
+    padding: .3rem .45rem;
+    white-space: nowrap;
+    border-radius: 3px;
+    background: var(--ink);
+    color: white;
+    font: 550 .82rem/1.25 var(--font-sans);
+    cursor: pointer;
+  }
+  [data-multiply]:enabled:hover { background: #383838; }
+  [data-multiply]:disabled { opacity: .45; cursor: default; }
+  .identity-actions {
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    width: 4.15rem;
+    min-height: 2rem;
+  }
+  [data-return-identity] {
+    padding: 0 .2rem;
+    color: var(--ink);
+    background: transparent;
+    font: 500 .75rem/1.2 var(--font-sans);
+    text-decoration: underline;
+    text-underline-offset: .15em;
+    cursor: pointer;
+  }
+  .round-controls input {
+    width: 5.2ch;
+    min-height: 1.7rem;
+    padding: 0 .15rem;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    color: var(--ink);
+    background: white;
+    font: inherit;
+    text-align: center;
+    appearance: textfield;
+  }
+  .round-controls input::-webkit-inner-spin-button,
+  .round-controls input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .round-controls :is(button, input):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  @media (pointer: coarse) {
+    .boards { --step-size: 2.75rem; }
+    fieldset label span, .round-controls :is(button, input) { min-height: 2.75rem; }
+    .round-controls input { width: max(2.75rem, calc(4ch + .3rem + 2px)); font-size: 1rem; }
+  }
+  @media (forced-colors: active) {
+    input:checked + span { outline: 2px solid Highlight; }
+  }
+</style>

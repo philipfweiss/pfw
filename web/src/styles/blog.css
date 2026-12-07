@@ -9,6 +9,16 @@
   outline: 2px solid var(--rubric);
   outline-offset: 4px;
 }
+
+/* A stamp press alternates between counts, progress, and a round equation.
+   Reserve their wrapped height so adjacent boards and controls stay put. */
+.blog-reader .stamp-card .boards {
+  grid-template-rows: auto minmax(max(var(--step-size), 2.32rem), auto);
+}
+.blog-reader .stamp-card .round-controls {
+  grid-template-rows: auto minmax(2lh, auto);
+}
+
 .blog-skip {
   position: fixed;
   inset: .5rem auto auto .5rem;
@@ -19,25 +29,16 @@
 }
 .blog-skip:focus { transform: none; }
 
-.blog-rail {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100dvh;
-  overflow-y: auto;
-  background: var(--paper-deep);
-  border-right: 1px solid var(--rule);
-  padding: 2.75rem 1.5rem 2rem;
-}
-.blog-mast { display: flex; flex-direction: column; align-items: flex-start; }
+.blog-rail { top: 0; align-self: start; background: var(--paper-deep); }
+.blog-mast { display: flex; }
 .blog-mast a, .blog-contents a { text-decoration: none; }
-.blog-author { font-size: 2rem; letter-spacing: -.035em; line-height: 1.12; }
+.blog-author { letter-spacing: -.035em; line-height: 1.12; }
 .blog-name, .blog-contents-label, .blog-head time, .blog-contents time {
   font-family: var(--font-sans);
   text-transform: uppercase;
   letter-spacing: .13em;
 }
-.blog-name { margin-top: .4rem; color: var(--rubric); font-size: .82rem; }
+.blog-name { color: var(--rubric); }
 .blog-mast a:hover, .blog-contents a:hover span {
   text-decoration: underline;
   text-underline-offset: .18em;
@@ -56,7 +57,6 @@
 .blog-contents time { display: block; color: var(--faded); font-size: .75rem; }
 .blog-contents span { display: block; margin-top: .32rem; font-size: 1.2rem; }
 .blog-contents a[aria-current] span { color: var(--rubric); }
-.blog-mobile-contents { display: none; }
 
 .blog-page { container-type: inline-size; min-width: 0; padding: clamp(2.5rem, 6vw, 5.75rem) clamp(1.2rem, 5vw, 4rem) 6rem; }
 .blog-article { max-width: 39rem; margin-inline: auto; }
@@ -104,35 +104,59 @@
 .blog-prose > pre, .blog-prose > section { margin-block: 1.5rem; }
 .blog-prose strong { font-weight: 600; }
 
+.blog-rail {
+  position: relative;
+  height: auto;
+  overflow: visible;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: .65rem max(1.25rem, calc((100% - var(--mast-measure, 39rem)) / 2));
+  border-right: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.blog-mast { flex-direction: row; align-items: baseline; gap: .85rem; }
+.blog-author { font-size: 1.5rem; }
+.blog-name { margin: 0; font-size: .76rem; }
+.blog-desktop-contents { display: none; }
+.blog-mobile-contents { display: block; }
+.blog-mobile-contents summary { padding: .4rem 0 .4rem .4rem; cursor: pointer; font-size: 1rem; }
+.blog-mobile-contents nav {
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  max-height: 65svh;
+  overflow: auto;
+  padding: .5rem max(1.25rem, calc((100% - var(--mast-measure, 39rem)) / 2)) 1rem;
+  background: var(--paper-deep);
+  border-bottom: 1px solid var(--rule);
+}
+
+@media (width > 53rem) {
+  .blog-reader:not(.blog-reader-wide) {
+    .blog-rail {
+      position: sticky;
+      height: 100dvh;
+      overflow-y: auto;
+      display: block;
+      border-right: 1px solid var(--rule);
+      border-bottom: 0;
+      padding: 2.75rem 1.5rem 2rem;
+    }
+    .blog-mast { flex-direction: column; align-items: flex-start; gap: 0; }
+    .blog-author { font-size: 2rem; }
+    .blog-name { margin-top: .4rem; font-size: .82rem; }
+    .blog-desktop-contents { display: block; }
+    .blog-mobile-contents { display: none; }
+  }
+}
+
+/* The compact mast also leaves the full page width available to galleries. */
+.blog-reader-wide { --mast-measure: 72rem; display: block; }
+.blog-reader-wide .blog-article { max-width: 72rem; }
+
 @media (max-width: 53rem) {
   .blog-reader { display: block; }
-  .blog-rail {
-    position: relative;
-    height: auto;
-    overflow: visible;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding: .65rem max(1.25rem, calc((100% - 39rem) / 2));
-    border-right: 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  .blog-mast { flex-direction: row; align-items: baseline; gap: .85rem; }
-  .blog-author { font-size: 1.5rem; }
-  .blog-name { margin: 0; font-size: .76rem; }
-  .blog-desktop-contents { display: none; }
-  .blog-mobile-contents { display: block; }
-  .blog-mobile-contents summary { padding: .4rem 0 .4rem .4rem; cursor: pointer; font-size: 1rem; }
-  .blog-mobile-contents nav {
-    position: absolute;
-    z-index: 1;
-    inset: 100% 0 auto;
-    max-height: 65svh;
-    overflow: auto;
-    padding: .5rem max(1.25rem, calc((100% - 39rem) / 2)) 1rem;
-    background: var(--paper-deep);
-    border-bottom: 1px solid var(--rule);
-  }
   .blog-page { padding: 2rem 1.25rem 4rem; }
   .blog-prose { font-size: 1.19rem; }
 }

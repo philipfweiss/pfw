@@ -1,0 +1,180 @@
+---
+import TorusStampCard from "./TorusStampCard.astro";
+
+const side = 11;
+const radius = Math.floor(side / 2);
+const cells = Array.from({ length: side * side }, (_, i) => [i % side - radius, Math.floor(i / side) - radius]);
+const stamp = { name: "Your stamp", id: "custom-torus-stamp", cells: [] };
+---
+
+<details class="custom-stamp" id="make-a-stamp" open>
+  <summary>Make a stamp</summary>
+  <noscript><p>Enable JavaScript to draw a stamp.</p></noscript>
+  <div class="editor" hidden>
+    <div class="editor-layout">
+      <div class="drawing">
+        <p class="drawing-instruction">Select squares to draw your stamp.</p>
+        <p class="sr-only" id="stamp-grid-keys">Use the arrow keys to move. Press Space or Enter to mark or clear a square. Coordinates increase to the right and down.</p>
+        <div class="cell-grid" role="group" aria-label="11 by 11 stamp grid" aria-describedby="stamp-grid-keys" data-side={side}>
+          {cells.map(([x, y]) => {
+            const origin = x === 0 && y === 0;
+            return (
+              <button type="button" aria-label={origin ? "Origin, (0, 0)" : `(${x}, ${y})`}
+                data-x={x} data-y={y} data-origin={origin ? "" : undefined}
+                aria-pressed="false" tabindex={origin ? 0 : -1}>
+              </button>
+            );
+          })}
+        </div>
+        <button class="reset-stamp" type="button" disabled>Reset stamp</button>
+      </div>
+      <div id="custom-stamp-result" class="custom-result" inert>
+        <TorusStampCard stamp={stamp} custom />
+      </div>
+    </div>
+  </div>
+</details>
+
+<script>
+  import { setUpStampCard } from "../scripts/stamp-card";
+
+  const disclosure = document.querySelector<HTMLDetailsElement>("#make-a-stamp")!;
+  const editor = disclosure.querySelector<HTMLElement>(".editor")!;
+  const grid = editor.querySelector<HTMLElement>(".cell-grid")!;
+  const buttons = [...grid.querySelectorAll("button")];
+  const reset = editor.querySelector<HTMLButtonElement>(".reset-stamp")!;
+  const origin = grid.querySelector<HTMLButtonElement>("[data-origin]")!;
+  const side = Number(grid.dataset.side);
+  const result = editor.querySelector<HTMLElement>(".custom-result")!;
+  const draw = setUpStampCard(result.querySelector<HTMLElement>("[data-custom-board]")!);
+
+  grid.addEventListener("focusin", event => {
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    grid.querySelector<HTMLButtonElement>('[tabindex="0"]')!.tabIndex = -1;
+    event.target.tabIndex = 0;
+  });
+  grid.addEventListener("keydown", event => {
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    const index = buttons.indexOf(event.target);
+    const x = index % side;
+    const y = Math.floor(index / side);
+    let next = index;
+    switch (event.key) {
+      case "ArrowLeft":  if (x > 0) next--; break;
+      case "ArrowRight": if (x < side - 1) next++; break;
+      case "ArrowUp":    if (y > 0) next -= side; break;
+      case "ArrowDown":  if (y < side - 1) next += side; break;
+      case "Home": next = index - x; break;
+      case "End": next = index - x + side - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    buttons[next].focus();
+  });
+  function redraw() {
+    const marked = buttons.filter(cell => cell.getAttribute("aria-pressed") === "true");
+    result.inert = marked.length === 0;
+    reset.disabled = marked.length === 0;
+    draw(marked.map(cell => [Number(cell.dataset.x), Number(cell.dataset.y)]));
+  }
+  grid.addEventListener("click", event => {
+    if (!(event.target instanceof HTMLButtonElement)) return;
+    const button = event.target;
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    redraw();
+  });
+  reset.addEventListener("click", () => {
+    buttons.forEach(button => {
+      button.setAttribute("aria-pressed", "false");
+      button.tabIndex = button === origin ? 0 : -1;
+    });
+    // Keep focus in the editor before disabling the reset button.
+    origin.focus({ preventScroll: true });
+    redraw();
+  });
+
+  function followFragment() {
+    if (location.hash === "#make-a-stamp") disclosure.open = true;
+  }
+  window.addEventListener("hashchange", followFragment);
+  document.addEventListener("click", event => {
+    if (event.target instanceof Element && event.target.closest('a[href="#make-a-stamp"]')) disclosure.open = true;
+  });
+  editor.hidden = false;
+  followFragment();
+</script>
+
+<style>
+  .custom-stamp { margin-block: 1rem 2.5rem; text-align: center; }
+  summary {
+    width: fit-content;
+    margin-inline: auto;
+    cursor: pointer;
+    font: 600 1rem/1.4 var(--font-sans);
+    text-decoration: underline;
+    text-underline-offset: .16em;
+  }
+  .editor { container-type: inline-size; }
+  .drawing-instruction { margin: .6rem 0 .75rem; font: 400 .94rem/1.5 var(--font-sans); }
+  @container (min-width: 38.25rem) {
+    .drawing-instruction {
+      display: grid;
+      place-content: center;
+      height: calc(5.5rem + 1.05rem);
+      margin: .4rem 0 .7rem;
+    }
+  }
+  .editor-layout { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 1.5rem 2.5rem; }
+  .drawing, .custom-result { width: min(100%, 17.875rem); }
+  .cell-grid {
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    gap: 1px;
+    padding: 1px;
+    background: #b2b2b2;
+  }
+  .cell-grid button {
+    position: relative;
+    aspect-ratio: 1;
+    background: white;
+    color: black;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .cell-grid button[aria-pressed="true"] { background: black; color: white; }
+  .reset-stamp {
+    display: block;
+    margin: .75rem auto 0;
+    min-height: 2.75rem;
+    padding: .4rem .8rem;
+    border: 1px solid var(--ink);
+    border-radius: .25rem;
+    font: 500 .875rem/1.4 var(--font-sans);
+    cursor: pointer;
+  }
+  .reset-stamp:disabled { opacity: .4; cursor: default; }
+  .reset-stamp:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .cell-grid button[data-origin]::after {
+    content: "";
+    position: absolute;
+    inset: 28%;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+  }
+  .cell-grid button:focus-visible {
+    z-index: 1;
+    outline: 2px solid black;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 1px white;
+  }
+  summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .custom-result[inert] { filter: blur(2px); opacity: .45; }
+  .custom-result[inert] :global(.round-board canvas) {
+    background: white url("/torus-stamps/diamond-lattice/127.png") center / cover no-repeat;
+  }
+  .custom-result :global([data-product-result]),
+  .custom-result :global(.round-controls [data-product-result]:empty) {
+    display: block;
+    min-height: 2.6em;
+  }
+</style>

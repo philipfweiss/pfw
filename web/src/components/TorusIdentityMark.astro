@@ -1,0 +1,58 @@
+---
+import { identityExplanation } from "../scripts/stamp-identity-help";
+
+interface Props { helpId: string; size?: number }
+const { helpId, size = 127 } = Astro.props;
+const explanation = identityExplanation(size);
+---
+<button type="button" class="identity-mark" data-identity-mark aria-label="Why this round is the identity" aria-describedby={helpId} title={explanation}><span>*</span></button>
+<span class="identity-help" role="tooltip" id={helpId} hidden>{explanation}</span>
+
+<style>
+  :global([data-identity-help]) { position: relative; }
+  .identity-mark {
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--ink);
+    font: 650 1.15rem/1 var(--font-sans);
+    cursor: help;
+  }
+  .identity-mark span {
+    position: relative;
+    display: inline-grid;
+    place-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding-top: .2rem;
+  }
+  .identity-mark span::before {
+    content: "";
+    position: absolute;
+    inset: -1.5px 0 1.5px;
+    border: 1.5px solid #ab822d;
+    border-radius: .25rem;
+    pointer-events: none;
+  }
+  .identity-mark:hover { background: var(--paper-deep); }
+  .identity-mark:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .identity-help {
+    position: absolute;
+    z-index: 2;
+    inset: calc(100% + .28rem) 0 auto;
+    transform: translateY(-10px);
+    padding: .55rem .65rem;
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    background: white;
+    color: var(--ink);
+    text-align: left;
+    font: 400 .8rem/1.45 var(--font-sans);
+  }
+  .identity-help[data-above] { inset: auto 0 calc(100% + .28rem); }
+  [hidden] { display: none; }
+  @media (pointer: coarse) { .identity-mark { min-width: 2.75rem; min-height: 2.75rem; } }
+</style>
