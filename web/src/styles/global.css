@@ -411,6 +411,8 @@ h1 {
   color: var(--rubric);
 }
 .links .value {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-serif);
   font-size: 1.05rem;
   color: var(--ink);
@@ -450,6 +452,7 @@ h1 {
      take real space again so it can't overflow the pane */
   .actions {
     position: static;
+    flex-wrap: wrap;
   }
   .intro {
     order: 1;
@@ -457,6 +460,17 @@ h1 {
   }
   .bio {
     font-size: 1.14rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .links a {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .15rem;
+  }
+  .links .value {
+    max-width: 100%;
   }
 }
 
