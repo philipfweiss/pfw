@@ -1,38 +1,43 @@
 import { animateStampPress } from "./animate-stamp-press";
 import { setUpCloseUp } from "./stamp-close-up";
 import { setUpIdentityHelp } from "./stamp-identity-help";
-import { resultRound, type RoundRequest } from "./torus-round";
+import { renderRound, resultRound, type RoundRequest } from "./torus-round";
 
 type Board = { rgba: ArrayBuffer; count: number };
 type WorkerReply = (Board & { id: number }) | { id: number; error: string };
 
 let worker: Worker | undefined;
 let nextId = 0;
-function calculate(cells: number[][], size: number, round: number, signal: AbortSignal): Promise<Board> {
-  const calculator = worker ??= new Worker(new URL("./torus-round.worker.ts", import.meta.url), { type: "module" });
+async function calculate(cells: number[][], size: number, round: number, signal: AbortSignal): Promise<Board> {
   const request: RoundRequest = { id: ++nextId, cells, size, round };
-  return new Promise((resolve, reject) => {
-    function cleanUp() {
-      signal.removeEventListener("abort", abort);
-      calculator.onmessage = calculator.onerror = null;
-    }
-    function fail(error: unknown) {
-      cleanUp();
-      calculator.terminate();
-      worker = undefined;
-      reject(error);
-    }
-    function abort() { fail(signal.reason); }
-    signal.addEventListener("abort", abort, { once: true });
-    calculator.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-      if (data.id !== request.id) return;
-      cleanUp();
-      if ("error" in data) reject(new Error(data.error));
-      else resolve(data);
-    };
-    calculator.onerror = () => fail(new Error("Could not calculate this round."));
-    calculator.postMessage(request);
-  });
+  signal.throwIfAborted();
+  let abort: (() => void) | undefined;
+  let unreadable: (() => void) | undefined;
+  try {
+    const calculator = worker ??= new Worker(new URL("./torus-round.worker.ts", import.meta.url), { type: "module" });
+    return await new Promise<Board>((resolve, reject) => {
+      abort = () => reject(signal.reason);
+      unreadable = () => reject(new Error("Could not read the calculated round."));
+      signal.addEventListener("abort", abort, { once: true });
+      calculator.addEventListener("messageerror", unreadable, { once: true });
+      calculator.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
+        if (data.id !== request.id) return;
+        if ("error" in data) reject(new Error(data.error));
+        else resolve(data);
+      };
+      calculator.onerror = event => { event.preventDefault(); reject(new Error(event.message)); };
+      calculator.postMessage(request);
+    });
+  } catch {
+    worker?.terminate();
+    worker = undefined;
+    signal.throwIfAborted();
+    return renderRound(request);
+  } finally {
+    if (abort) signal.removeEventListener("abort", abort);
+    if (worker && unreadable) worker.removeEventListener("messageerror", unreadable);
+    if (worker) worker.onmessage = worker.onerror = null;
+  }
 }
 
 // Keep one worker for the gallery. While it is busy, each card needs only its latest request.
@@ -158,11 +163,10 @@ export function setUpStampCard(card: HTMLElement) {
     controller = new AbortController();
     const { signal } = controller;
     status.textContent = product ? `Combining rounds ${product.a} and ${product.b}` : `Drawing round ${round}`;
-    let source: Board | undefined;
 
-    const finish = (board: Board) => {
+    const finish = (board: Board, keepCloseUp = false) => {
       if (signal.aborted) return;
-      showBoard(board, Boolean(product));
+      showBoard(board, keepCloseUp);
       status.textContent = "";
       if (product) {
         const sum = product.a + product.b;
@@ -171,18 +175,18 @@ export function setUpStampCard(card: HTMLElement) {
       }
     };
 
-    const failed = () => {
+    const failed = (error: unknown) => {
       if (signal.aborted) return;
-      if (source && product) {
-        round = product.a;
-        updateControls();
-        showBoard(source);
-        status.textContent = "Could not combine these rounds. Try again.";
-        return;
+      if (product) {
+        // A partial animation is disposable. The product itself is F^(a+b).
+        try {
+          finish(renderRound({ id: 0, cells, size, round: nextRound }));
+          return;
+        } catch (displayError) { error = displayError; }
       }
+      console.error("Could not display the torus stamp round.", error);
       if (custom) {
-        if (product) round = product.a;
-        updateControls();
+        setIdentityShown(false);
         canvas.width = canvas.height = 1;
         canvas.setAttribute("aria-label", "This round could not be drawn.");
         closeUp.clear();
@@ -204,7 +208,6 @@ export function setUpStampCard(card: HTMLElement) {
           finish(board);
           return;
         }
-        source = board;
         canvas.width = canvas.height = size;
         canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(board.rgba), size, size), 0, 0);
         closeUp.showStill(new Uint8ClampedArray(board.rgba), size);
@@ -214,9 +217,9 @@ export function setUpStampCard(card: HTMLElement) {
         void animateStampPress({
           canvas, closeUp, size, cells, source: board.rgba, operandRound: product.b, signal,
           onPhase: text => { if (!signal.aborted) status.textContent = text; },
-        }).then(finish).catch(failed);
-      } catch {
-        failed();
+        }).then(board => finish(board, true)).catch(failed);
+      } catch (error) {
+        failed(error);
       }
     });
     void runQueue();

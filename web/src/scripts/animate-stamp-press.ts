@@ -29,16 +29,27 @@ function sleep(ms: number, signal?: AbortSignal) {
 async function getFrames(input: PressInput, signal?: AbortSignal): Promise<PreparedPress> {
   if (signal?.aborted) throw abortError();
   if (typeof Worker === 'undefined') return preparePress(input);
-  const worker = new Worker(new URL('./stamp-press.worker.ts', import.meta.url), { type: 'module' });
+  let worker: Worker | undefined;
+  let abort: (() => void) | undefined;
   try {
+    worker = new Worker(new URL('./stamp-press.worker.ts', import.meta.url), { type: 'module' });
+    const calculator = worker;
     return await new Promise<PreparedPress>((resolve, reject) => {
-      const abort = () => reject(abortError());
+      abort = () => reject(abortError());
       signal?.addEventListener('abort', abort, { once: true });
-      worker.onmessage = ({ data }) => { signal?.removeEventListener('abort', abort); resolve(data); };
-      worker.onerror = () => { signal?.removeEventListener('abort', abort); reject(new Error('Could not prepare the stamp overlays.')); };
-      worker.postMessage(input);
+      calculator.onmessage = ({ data }) => resolve(data);
+      calculator.onerror = event => { event.preventDefault(); reject(new Error(event.message)); };
+      calculator.addEventListener('messageerror', () => reject(new Error('Could not read the stamp frames.')), { once: true });
+      calculator.postMessage(input);
     });
-  } finally { worker.terminate(); }
+  } catch {
+    if (signal?.aborted) throw abortError();
+  } finally {
+    if (abort) signal?.removeEventListener('abort', abort);
+    worker?.terminate();
+  }
+  // A worker that fails to load or reply needn't cost the user the animation.
+  return preparePress(input);
 }
 
 export async function animateStampPress({ canvas, closeUp, source, cells, size, operandRound = 1, signal, onPhase }: Options) {

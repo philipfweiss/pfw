@@ -2,13 +2,27 @@ import { selectDetailRegion, type DetailRegion } from './stamp-press-frames';
 
 type Stage = 'place' | 'cancel' | 'final';
 
+// Sampling is synchronous, so all cards can share one temporary backing store.
+let scratch: HTMLCanvasElement | undefined;
+
 export function setUpCloseUp(card: HTMLElement) {
   const view = card.querySelector<HTMLElement>('.stamp-close-up')!;
   const canvas = view.querySelector('canvas')!;
   const outline = card.querySelector<HTMLElement>('.detail-outline')!;
-  const context = canvas.getContext('2d')!;
+
+  function clear() { view.hidden = outline.hidden = true; }
 
   function draw(region: DetailRegion, size: number, stage: Stage, hits: ArrayLike<number>, origin?: number) {
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) { clear(); return; }
+      paint(context, region, size, stage, hits, origin);
+    } catch {
+      clear();
+    }
+  }
+
+  function paint(context: CanvasRenderingContext2D, region: DetailRegion, size: number, stage: Stage, hits: ArrayLike<number>, origin?: number) {
     const { width } = region;
     const span = canvas.width;
     const step = span / width;
@@ -72,13 +86,26 @@ export function setUpCloseUp(card: HTMLElement) {
     draw,
     showStill,
     showImage(image: HTMLImageElement, size: number) {
-      const scratch = document.createElement('canvas');
-      scratch.width = scratch.height = size;
-      const sampler = scratch.getContext('2d')!;
-      sampler.drawImage(image, 0, 0, size, size);
-      showStill(sampler.getImageData(0, 0, size, size).data, size);
+      try {
+        scratch ??= document.createElement('canvas');
+        scratch.width = scratch.height = size;
+        const sampler = scratch.getContext('2d');
+        if (!sampler) { clear(); return; }
+        sampler.drawImage(image, 0, 0, size, size);
+        const rgba = sampler.getImageData(0, 0, size, size).data;
+        // PNG readback can turn black into near-black after browser color conversion.
+        // Normalize once so region selection and cell counts use the same binary pixels.
+        for (let i = 0; i < rgba.length; i += 4) {
+          rgba[i] = rgba[i + 1] = rgba[i + 2] = rgba[i] < 128 ? 0 : 255;
+        }
+        showStill(rgba, size);
+      } catch {
+        clear();
+      } finally {
+        if (scratch) scratch.width = scratch.height = 0;
+      }
     },
-    clear() { view.hidden = outline.hidden = true; },
+    clear,
   };
 }
 
