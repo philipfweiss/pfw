@@ -1,0 +1,27 @@
+---
+import { getCollection, render } from "astro:content";
+import type { CollectionEntry } from "astro:content";
+import BlogReader from "../../layouts/BlogReader.astro";
+
+interface Props {
+  post: CollectionEntry<"blog"> | null;
+  posts: CollectionEntry<"blog">[];
+}
+
+export async function getStaticPaths() {
+  const posts = await getCollection("blog", ({ data }) => import.meta.env.DEV || !data.draft);
+  posts.sort((a, b) => b.data.date.getTime() - a.data.date.getTime() || a.id.localeCompare(b.id));
+
+  return [
+    { params: { slug: undefined }, props: { post: posts[0] ?? null, posts } },
+    ...posts.map(post => ({ params: { slug: post.id }, props: { post, posts } })),
+  ];
+}
+
+const { post, posts } = Astro.props;
+const Content = post ? (await render(post)).Content : null;
+---
+
+<BlogReader post={post} posts={posts}>
+  {Content && <Content />}
+</BlogReader>

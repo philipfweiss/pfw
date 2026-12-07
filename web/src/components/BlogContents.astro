@@ -1,0 +1,24 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+interface Props {
+  posts: CollectionEntry<"blog">[];
+  current?: string;
+}
+
+const { posts, current } = Astro.props;
+const shortDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+---
+
+<nav aria-label="Blog posts" class="blog-contents">
+  <ol>
+    {posts.map(({ id, data }) => (
+      <li>
+        <a href={`/blog/${id}/`} aria-current={id === current ? "page" : undefined}>
+          <time datetime={data.date.toISOString().slice(0, 10)}>{shortDate.format(data.date)}</time>
+          <span>{data.title}</span>
+        </a>
+      </li>
+    ))}
+  </ol>
+</nav>
