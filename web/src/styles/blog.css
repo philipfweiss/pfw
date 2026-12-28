@@ -153,10 +153,11 @@
       padding: 2.25rem 1.4rem 2rem;
     }
     .blog-mast { flex-direction: column; align-items: flex-start; gap: .4rem; }
-    .blog-author { font-size: 2rem; }
+    .blog-author { font-size: clamp(1.35rem, 1.85vw, 1.7rem); }
     .blog-name { font-size: .82rem; }
     .blog-desktop-contents { display: block; margin-top: 1.6rem; }
     .blog-mobile-contents { display: none; }
+    &.blog-reader-wide .blog-contents span { font-size: 1.04rem; }
   }
 }
 
