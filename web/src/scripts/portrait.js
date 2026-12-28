@@ -73,14 +73,6 @@ const cCF = maskCF.getContext("2d"),
 
 const img = new Image(),
   maskImg = new Image();
-let assetsLoaded = 0;
-const maybeInit = () => {
-  if (++assetsLoaded === 2) init();
-};
-img.onload = maybeInit;
-img.src = IMG_SRC;
-maskImg.onload = maybeInit;
-maskImg.src = MASK_SRC;
 
 const CX = W * 0.5,
   CY = H * 0.4; // face center
@@ -597,9 +589,11 @@ function drawBloom(c, st) {
 }
 
 /* ---------- the run loop ---------- */
-let start = null,
+let elapsed = 0,
+  lastFrame = null,
   rafId = null,
   finished = false;
+let inView = !("IntersectionObserver" in window);
 let doneS = [],
   doneW = [];
 
@@ -609,9 +603,7 @@ function progress(t, a, b) {
 const easeOut = (x) => 1 - Math.pow(1 - x, 3);
 const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
-/* draw every stroke and stamp due by time t. Monotonic: assumes the done
-   counters already reflect some earlier time; renderAt() resets them to
-   replay from zero when the timeline is dragged backwards. */
+/* Draw every stroke and stamp due by time t. */
 function advanceTo(t) {
   /* pencil groups */
   for (let gi = 0; gi < sketchGroups.length; gi++) {
@@ -638,33 +630,16 @@ function advanceTo(t) {
   }
 }
 
-/* the per-frame drying pass: cumulative, the way wet paper actually dries */
-function dryFrame(t) {
-  const [d0, d1] = washGroups.dry;
-  const pd = progress(t, d0, d1);
-  if (pd > 0) {
-    for (const c of [cCF, cCB]) {
-      c.save();
-      c.globalAlpha = pd * 0.5;
-      c.fillStyle = "#fff";
-      c.fillRect(0, 0, W, H);
-      c.restore();
-    }
-  }
-  return pd;
-}
-
 function frame(ts) {
-  if (!start) start = ts;
-  const t = (ts - start) / 1000;
+  if (lastFrame !== null) elapsed += ts - lastFrame;
+  lastFrame = ts;
+  const t = elapsed / 1000;
+  if (t >= TOTAL) return finish();
 
   advanceTo(t);
-  const pd = dryFrame(t);
-  compose(pd);
+  compose(progress(t, ...washGroups.dry));
   updateFavicon(ts, false);
-
-  if (t < TOTAL + 0.2) rafId = requestAnimationFrame(frame);
-  else finish();
+  rafId = requestAnimationFrame(frame);
 }
 
 function compose(dry) {
@@ -696,7 +671,16 @@ function compose(dry) {
   b.globalCompositeOperation = "destination-in";
   b.drawImage(clipB, 0, 0);
   b.globalCompositeOperation = "source-over";
-  a.drawImage(scrB, 0, 0); // union of both sides
+  a.drawImage(scrB, 0, 0);
+
+  // Dry the combined wash. Filling each clip separately leaves a pale seam
+  // along the feathered edge of the figure.
+  if (dry > 0) {
+    a.globalAlpha = dry;
+    a.fillStyle = "#fff";
+    a.fillRect(0, 0, W, H);
+    a.globalAlpha = 1;
+  }
 
   const cc = compC.getContext("2d");
   cc.clearRect(0, 0, W, H);
@@ -762,7 +746,7 @@ function setupAmbient() {
 }
 
 function startAmbient() {
-  if (ambientId == null && finished) ambientId = requestAnimationFrame(ambientFrame);
+  if (inView && !document.hidden && ambientId == null) ambientId = requestAnimationFrame(ambientFrame);
 }
 function stopAmbient() {
   if (ambientId != null) {
@@ -811,8 +795,7 @@ function ambientFrame(ts) {
     ctx.restore();
   }
 
-  /* under reduced motion there is nothing to animate after the bake */
-  if (!reducedMotion) ambientId = requestAnimationFrame(ambientFrame);
+  ambientId = requestAnimationFrame(ambientFrame);
 }
 
 /* ---------- the favicon paints along ---------- */
@@ -846,9 +829,8 @@ function paint() {
   doneS = sketchGroups.map(() => 0);
   doneW = washGroups.map(() => 0);
   repaintBtn.disabled = true;
-  start = null;
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = requestAnimationFrame(frame);
+  elapsed = 0;
+  syncPlayback();
 }
 
 function finish() {
@@ -858,28 +840,60 @@ function finish() {
     cancelAnimationFrame(rafId);
     rafId = null;
   }
-  cCF.fillStyle = "#fff";
-  cCF.fillRect(0, 0, W, H);
-  cCB.fillStyle = "#fff";
-  cCB.fillRect(0, 0, W, H);
-  compose(1);
+  ctx.drawImage(colorL, 0, 0);
+  applyDaylight();
   repaintBtn.disabled = false;
   document.getElementById("portrait-actions").removeAttribute("inert");
   updateFavicon(performance.now(), true);
-  setupAmbient();
+  if (!reducedMotion) setupAmbient();
 }
 
-function skipToEnd() {
-  if (!TOTAL) planAll();
-  cS.fillStyle = "#fff";
-  cS.fillRect(0, 0, W, H);
-  finish();
+// The portrait sits below the biography on phones. Only spend animation
+// time when the visitor can see it, including after a tab switch.
+function syncPlayback() {
+  if (!inView || document.hidden) {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = lastFrame = null;
+    stopAmbient();
+  } else if (finished) {
+    if (!reducedMotion) startAmbient();
+  } else if (rafId === null) {
+    lastFrame = null;
+    rafId = requestAnimationFrame(frame);
+  }
 }
 
-function init() {
-  makeSketch();
-  if (reducedMotion) skipToEnd();
-  else setTimeout(paint, 500);
+async function init() {
+  img.src = IMG_SRC;
+  maskImg.src = MASK_SRC;
+  try {
+    await Promise.all([img.decode(), maskImg.decode()]);
+    makeSketch();
+  } catch {
+    // Keep the original if it's still loading. The playground also ships
+    // a copy in case the main image request failed.
+    const loadBackup = () => { img.src = "/autoportrait/philip.jpg"; };
+    if (!img.complete) img.addEventListener("error", loadBackup, { once: true });
+    else if (!img.naturalWidth) loadBackup();
+    img.alt = "Watercolor portrait of Philip Weiss";
+    canvas.replaceWith(img);
+    repaintBtn.remove();
+    document.getElementById("portrait-actions").removeAttribute("inert");
+    return;
+  }
+
+  if (!inView) {
+    const threshold = 0.25;
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.intersectionRatio >= threshold;
+      syncPlayback();
+    }, { threshold });
+    observer.observe(canvas);
+  }
+  document.addEventListener("visibilitychange", syncPlayback);
+  repaintBtn.addEventListener("click", paint);
+  if (reducedMotion) finish();
+  else paint();
 }
 
-repaintBtn.addEventListener("click", paint);
+init();

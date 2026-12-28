@@ -1,6 +1,7 @@
 ---
 import TorusStampShape from "./TorusStampShape.astro";
 import TorusIdentityMark from "./TorusIdentityMark.astro";
+import { stampPreview } from "../lib/stamp-preview";
 
 interface Props {
   stamp: {
@@ -18,11 +19,18 @@ const id = primer ? `primer-${stamp.id}` : stamp.id;
 const counts = stamp.counts;
 const sizes = primer ? [127] : [127, 255, 511, 1023];
 const helpId = `round-help-${id}`;
+const preview = counts && await stampPreview(stamp);
+const playLabel = custom ? "Play your stamp in 3D" : `Play ${stamp.name} in 3D`;
 ---
 
 <article class="stamp-card" data-primer={primer ? "" : undefined} data-torus-card={custom ? undefined : ""} data-custom-board={custom ? "" : undefined} data-drawn={custom ? "" : undefined} data-at-identity={custom ? undefined : ""} data-cells={JSON.stringify(stamp.cells)} aria-labelledby={`name-${id}`}>
   <h3 class:list={{ "sr-only": custom }} id={`name-${id}`}>{stamp.name}</h3>
   <div class="stamp-diagram">
+    <button type="button" data-view-stamp hidden aria-haspopup="dialog" aria-label={playLabel} title={playLabel}>
+      <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+        <path fill="currentColor" d="M1 1 9 6 1 11Z" />
+      </svg>3D
+    </button>
     {!custom && <TorusStampShape name={stamp.name} cells={stamp.cells} />}
     <div class="stamp-close-up" hidden role="img" aria-label={`Cell close-up for ${stamp.name}`}>
       <canvas class="stamp-detail" width="288" height="288" aria-hidden="true"></canvas>
@@ -34,11 +42,11 @@ const helpId = `round-help-${id}`;
     {counts && sizes.map(size => (
       <figure data-side={size}>
         <img
-          src={`/torus-stamps/${stamp.id}/${size}.png`}
+          src={size === 127 ? preview : `/torus-stamps/${stamp.id}/${size}-color.png`}
           width={size}
           height={size}
           alt={`Group identity of ${stamp.name} on a ${size} by ${size} torus.`}
-          loading={primer ? "eager" : "lazy"}
+          loading={size === 127 ? "eager" : "lazy"}
           decoding="async"
         />
         <figcaption>{counts[size].toLocaleString("en-US")} marked {counts[size] === 1 ? "square" : "squares"}</figcaption>
@@ -114,6 +122,23 @@ const helpId = `round-help-${id}`;
     width: 100%;
     margin: .4rem 0 .7rem;
   }
+  [data-view-stamp]:not([hidden]) {
+    grid-area: 1 / 1;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .22rem;
+    min-width: 3.25rem;
+    min-height: 2.5rem;
+    border-radius: .4rem;
+    background: var(--paper-deep);
+    font: 600 .85rem/1 var(--font-sans);
+    cursor: pointer;
+  }
+  [data-view-stamp]:hover { background: var(--highlight); }
+  [data-view-stamp]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  @media print { [data-view-stamp]:not([hidden]) { display: none; } }
   .stamp-diagram :global(.stamp-shape) { grid-column: 2; }
   .stamp-close-up {
     grid-column: 3;
@@ -144,12 +169,13 @@ const helpId = `round-help-${id}`;
     --step-size: 2rem;
   }
   figure { display: none; grid-area: 1 / 1 / 3 / 2; grid-template-rows: subgrid; margin: 0; }
-  .stamp-card[data-primer]:not([data-drawn]) [data-side="127"],
-  .stamp-card:not([data-drawn]):has(input[value="127"]:checked) [data-side="127"],
-  .stamp-card:not([data-drawn]):has(input[value="255"]:checked) [data-side="255"],
-  .stamp-card:not([data-drawn]):has(input[value="511"]:checked) [data-side="511"],
-  .stamp-card:not([data-drawn]):has(input[value="1023"]:checked) [data-side="1023"],
+  .stamp-card:not([data-drawn]) [data-side="127"],
   .stamp-card[data-drawn] .round-board { display: grid; }
+  /* Only the script-free size picker needs :has(). */
+  .stamp-card:not([data-interactive]):has(fieldset input:checked:not([value="127"])) [data-side="127"] { display: none; }
+  .stamp-card:not([data-interactive]):has(input[value="255"]:checked) [data-side="255"],
+  .stamp-card:not([data-interactive]):has(input[value="511"]:checked) [data-side="511"],
+  .stamp-card:not([data-interactive]):has(input[value="1023"]:checked) [data-side="1023"] { display: grid; }
   figure :is(img, canvas) {
     display: block;
     width: 100%;

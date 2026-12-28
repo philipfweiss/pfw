@@ -2,6 +2,12 @@
 title: Torus Stamp Playground
 date: 2026-12-07
 wide: true
+sections:
+  - { id: stamp-product, title: How to combine stamps }
+  - { id: stamp-group, title: The stamp group }
+  - { id: stamp-playground, title: Stamp Playground }
+  - { id: make-a-stamp, title: Make a stamp, depth: 3 }
+  - { id: stamp-gallery, title: Stamp gallery, depth: 3 }
 ---
 
 import TorusStampPrimer from "../../components/TorusStampPrimer.astro";
@@ -12,21 +18,40 @@ import stamps from "../../data/torus-stamps.json";
 export const initialStamp = stamps.find(stamp => stamp.id === "diamond-lattice");
 
 <TorusStampPrimer stamp={initialStamp}>
-  <p>I am interested in algebraic structures with complex identity elements. While exploring <a href="https://mathoverflow.net/questions/518451/which-algebraic-structures-have-surprisingly-complicated-identity-elements">this question on MathOverflow</a>, I came across the remarkable <strong>torus stamp groups</strong>.</p>
+  <div slot="lead">
+    <p>Start with one mark in the middle of a 127 × 127 board. Press this little stamp <TorusStampShape name={initialStamp.name} cells={initialStamp.cells} inline /> on it. Now you have eight marks. Press the same stamp on each of those eight and keep going.</p>
+    <p>After 127 rounds you get the <strong>9,492 marks</strong> in this picture. One more round and you’re back to the original eight.</p>
+  </div>
+  <p slot="edges">Watch what happens at the edges. A mark that goes off the right comes back on the left. The top and bottom meet too. The animation shows all 127 rounds on this <strong>torus</strong>, then opens it out flat.</p>
 
-  <aside class="stamp-operation" id="stamp-product" aria-label="How to combine stamps">
-    <p>Let’s define a <strong>Stamp</strong> as any pattern of marked squares. Our playground is an <var>n</var> × <var>n</var> board with opposite edges identified, the discrete torus <math aria-label="the integers modulo n, squared"><msup><mrow><mo>(</mo><mi>ℤ</mi><mo>/</mo><mi>n</mi><mi>ℤ</mi><mo>)</mo></mrow><mn>2</mn></msup></math>. Each square holds a value in the two-element field 𝔽₂, with 0 for blank and 1 for marked.</p>
-    <p>To combine stamps <var>A</var> and <var>B</var>, take a fresh board. Press <var>B</var> at each mark of <var>A</var>, aligning its origin with that square. Wrap around the edges. Hits add in 𝔽₂, where 1 + 1 = 0, so only squares hit an odd number of times stay marked.</p>
-  </aside>
+  <div slot="product">
+    <h2 id="stamp-product">How to combine stamps</h2>
+    <p>A <strong>stamp</strong> is a pattern of marked squares. The little circle shows its origin. To combine two stamps, take a fresh board. For every mark in the first stamp, press a copy of the second with its origin lined up on that mark.</p>
 
-  <p>Round 0 is a single marked square at the origin. Choose a stamp and keep applying it. On a torus with odd side length, the patterns in rounds 1 onward form a cyclic <a href="https://en.wikipedia.org/wiki/Group_(mathematics)">group</a> under stamping. For a fixed torus, the stamp determines this group. When you combine two rounds, their round numbers add. For example, if you press a round 12 pattern into a round 37 one, you’ll get a round 49 pattern.</p>
+    <p>Let’s try a row of three marks, with the origin in the middle. Stamp it onto itself. The three copies overlap, hitting the five squares <strong>1, 2, 3, 2, 1</strong> times.</p>
 
-  <p>The torus stamp group <span class="example-right">to the right</span><span class="example-below">below</span> starts with this stamp&nbsp;<TorusStampShape name={initialStamp.name} cells={initialStamp.cells} inline />.</p>
+    <p>Hits cancel in pairs. That leaves a mark at each end and one in the middle. The colors show how many hits each square got before the pairs canceled.</p>
+  </div>
 
-  <p>For the stamps in the gallery, round 0 lies outside the cycle. In the example shown here, round 127 is the identity. If you press it into any other round <var>R</var>, you get <var>R</var> back.</p>
+  <h2 id="stamp-group">The stamp group</h2>
+  <p>I came across these stamps while thinking about <a href="https://mathoverflow.net/questions/518451/which-algebraic-structures-have-surprisingly-complicated-identity-elements">a question on MathOverflow</a>. How complicated can the identity of a group look?</p>
 
-  <p>I built this visualization so you can play around with these beautiful stamp groups.</p>
+  <p>Call the eight marks of our little stamp round 1. Combine any two rounds and their numbers add. Stamping round 12 onto round 37 gives you round 49.</p>
 
+  <p>Try adding 1 to round 127. You’ll see the 9,492 marks turn back into eight. Round 128 repeats round 1, round 129 repeats round 2, and so on.</p>
+
+  <p>So adding 127 to any round in the cycle gives you that same round back. The pattern with 9,492 marks is the <strong>identity</strong> of this <a href="https://en.wikipedia.org/wiki/Cyclic_group">cyclic group</a>.</p>
+
+  <details>
+    <summary>Why does round 128 repeat round 1?</summary>
+    <p>Stamp a pattern onto itself. Pick two different marks. Putting the first on the second hits the same square as putting the second on the first. Those two hits cancel.</p>
+    <p>That leaves each mark paired with itself, which doubles both its coordinates. Seven doublings take us through rounds 2, 4, 8, 16, 32, 64 and 128. Each coordinate is now 128 times its starting value. On this board, 127 steps take you all the way around. Multiplying a coordinate by 128 therefore lands you back where you started.</p>
+    <p>The same argument works on any odd side length. Doubling permutes the coordinates, so after enough doublings every coordinate returns to its starting point.</p>
+  </details>
+  <details>
+    <summary>What about round 0?</summary>
+    <p>A single mark at the origin leaves <em>every</em> stamp unchanged. That’s round 0. It lies outside the cycle for this stamp. Round 127 only has to leave the patterns in our cycle unchanged.</p>
+  </details>
 </TorusStampPrimer>
 
 <section class="stamp-collection" aria-labelledby="stamp-playground">

@@ -73,10 +73,70 @@ export function rasterizeRows(rows: bigint[]) {
   return { rgba: pixels.buffer, count };
 }
 
-export function renderRound({ cells, size, round }: RoundRequest) {
-  checkRound(round, size);
+function initialRows(size: number) {
   const center = Math.floor(size / 2);
   const rows = Array<bigint>(size).fill(0n);
   rows[center] = 1n << BigInt(center);
-  return rasterizeRows(multiplyRowsByRound(rows, cells, round));
+  return rows;
+}
+
+export function renderRound({ cells, size, round }: RoundRequest) {
+  checkRound(round, size);
+  return rasterizeRows(multiplyRowsByRound(initialRows(size), cells, round));
+}
+
+// Colors describe the last single press, even when a shortcut skipped rounds.
+// Reduce all the earlier rounds to parity, then keep every hit of the final one.
+export function roundHits({ cells, size, round }: Pick<RoundRequest, "cells" | "size" | "round">): Uint8Array<ArrayBuffer> {
+  checkRound(round, size);
+  if (cells.length > 255) throw new RangeError("The stamp has too many marked cells.");
+  const start = initialRows(size);
+  const previous = round === 1 ? start : multiplyRowsByRound(start, cells, round - 1);
+  const marks = new Uint8Array(size * size);
+  forEachMark(previous, index => { marks[index] = 1; });
+
+  const hits = new Uint8Array(marks.length);
+  addStampHits(cells, marks, previous, hits);
+  return hits;
+}
+
+// Add one press into a zeroed hit buffer. Rows can be the original packed
+// board or the nonempty-row flags collected while painting a playback frame.
+export function addStampHits(cells: number[][], marks: Uint8Array, rows: bigint[] | Uint8Array, hits: Uint8Array) {
+  const size = rows.length;
+  const input = new DataView(marks.buffer, marks.byteOffset, marks.byteLength);
+  const output = new DataView(hits.buffer, hits.byteOffset, hits.byteLength);
+
+  for (const [dx, dy] of cells) {
+    const shift = (dx % size + size) % size;
+    const split = size - shift;
+    const down = (dy % size + size) % size;
+    for (let y = 0; y < size; y++) {
+      if (!rows[y]) continue;
+      const source = y * size;
+      const target = ((y + down) % size) * size;
+      addRun(input, output, source, target + shift, split);
+      addRun(input, output, source + split, target, shift);
+    }
+  }
+}
+
+function addRun(input: DataView, output: DataView, source: number, target: number, length: number) {
+  // The 11 by 11 editor permits at most 121 hits per cell, so we can add
+  // four adjacent bytes at once without carrying into a neighboring square.
+  function word(i: number) {
+    output.setUint32(target + i, output.getUint32(target + i, true) + input.getUint32(source + i, true), true);
+  }
+  // Process four words per iteration on the long side of each wrapped row.
+  let i = 0;
+  for (; i + 16 <= length; i += 16) {
+    word(i);
+    word(i + 4);
+    word(i + 8);
+    word(i + 12);
+  }
+  for (; i + 4 <= length; i += 4) word(i);
+  for (; i < length; i++) {
+    output.setUint8(target + i, output.getUint8(target + i) + input.getUint8(source + i));
+  }
 }
