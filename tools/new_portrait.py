@@ -13,9 +13,8 @@ Usage:
   pip install rembg pillow          # one-time; pulls the model on first run
   python3 tools/new_portrait.py path/to/new-painting.jpg
 
-Trace the new brush paths in web/src/scripts/portrait-paths.js using x and y
-coordinates on the 1000x1000 painting. Run the dev server and watch a full
-replay to check the paths and lighting.
+Run the dev server and watch a full replay. If the new scene needs different
+color rules, adjust classify() in web/src/scripts/portrait.js.
 """
 
 import sys
@@ -53,8 +52,8 @@ def main() -> None:
     mask.save(PUB / "portrait-mask.png")
     print(f"wrote {PUB / 'portrait-mask.png'}")
 
-    print("\nTrace the new brush paths in web/src/scripts/portrait-paths.js.")
-    print("Run cd web && npm run dev and watch a full replay.")
+    print("\nRun cd web && npm run dev and watch a full replay.")
+    print("Check classify() in web/src/scripts/portrait.js if the scene changed.")
     print("Regenerate the social card with node tools/make_og.mjs against the running preview.")
     print("Regenerate the Apple touch icon with the following command.")
     print("  sips -s format png -z 180 180 web/public/portrait.jpg --out web/public/apple-touch-icon.png")

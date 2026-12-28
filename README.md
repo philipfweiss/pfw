@@ -28,13 +28,13 @@ preview a post in the dev server and omit its page from production builds.
 ## The portrait
 
 `web/public/portrait.jpg` is the painting. The browser uses
-`web/public/portrait-mask.png` as the figure mask and derives the pencil sketch
-from the painting.
+`web/public/portrait-mask.png` as the figure mask. It derives the pencil sketch
+and generates brushstrokes from the painting.
 
 To swap the painting, run `python3 tools/new_portrait.py path/to/new-painting.jpg`
-to crop and resize it and regenerate the mask. Trace the new brush paths in
-`web/src/scripts/portrait-paths.js` using x and y coordinates on the 1000 × 1000
-painting, then watch a full replay in the dev server.
+to crop and resize it and regenerate the mask. Watch a full replay in the dev
+server. If the new scene needs different color rules, adjust `classify()` in
+`web/src/scripts/portrait.js`.
 
 The painting is alive in small ways, all in `portrait.js`:
 
