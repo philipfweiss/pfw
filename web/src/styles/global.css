@@ -98,7 +98,8 @@
   width: min(100%, 30rem);
 }
 
-canvas#painting {
+canvas#painting,
+.easel .stage > img {
   display: block;
   width: 100%;
   aspect-ratio: 1 / 1;
