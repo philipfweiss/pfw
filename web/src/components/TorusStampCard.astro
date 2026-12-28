@@ -34,7 +34,8 @@ const helpId = `round-help-${id}`;
     {counts && sizes.map(size => (
       <figure data-side={size}>
         <img
-          src={`/torus-stamps/${stamp.id}/${size}.png`}
+          src={`/torus-stamps/${stamp.id}/${size}-color.png`}
+          data-mono={`/torus-stamps/${stamp.id}/${size}.png`}
           width={size}
           height={size}
           alt={`Group identity of ${stamp.name} on a ${size} by ${size} torus.`}

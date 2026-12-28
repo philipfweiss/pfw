@@ -1,6 +1,8 @@
-import { forEachMark, multiplyRowsByRound, rasterizeRows } from './torus-round';
+import { forEachMark, multiplyRowsByRound, rasterizeRows } from './torus-round.ts';
+import { renderDisplayRound } from './stamp-colors.ts';
 
 export interface PressInput {
+  colorRound?: number;
   source: ArrayBuffer | Uint8ClampedArray;
   cells: number[][];
   size: number;
@@ -56,13 +58,19 @@ function distanceToCenter(x: number, y: number, size: number) {
   return (x - center) ** 2 + (y - center) ** 2;
 }
 
+// Canvas color management may return nearly white background pixels.
+export function isBlank(rgba: Uint8ClampedArray, index: number) {
+  const p = index * 4;
+  return rgba[p] > 245 && rgba[p + 1] > 245 && rgba[p + 2] > 245;
+}
+
 export function selectDetailRegion(rgba: Uint8ClampedArray, size: number): DetailRegion {
   const box = emptyBounds(size);
   let nearest = -1, distance = Infinity;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const index = y * size + x;
-      if (rgba[index * 4] !== 0) continue;
+      if (isBlank(rgba, index)) continue;
       include(box, x, y);
       const d = distanceToCenter(x, y, size);
       if (d < distance) { distance = d; nearest = index; }
@@ -200,7 +208,17 @@ function prepareRoundProduct(rgba: Uint8ClampedArray, cells: number[][], size: n
   return { placements, total, ...result, hasEvenHits, detail, detailHits };
 }
 
-export function preparePress({ source, cells, size, animated, operandRound = 1 }: PressInput) {
+export function preparePress(input: PressInput) {
+  const result = binaryPress(input);
+  if (input.colorRound !== undefined) {
+    // A jump by several rounds and a direct visit must have identical colors.
+    const { cells, size, colorRound: round } = input;
+    result.rgba = renderDisplayRound({ id: 0, cells, size, round, color: true }).rgba;
+  }
+  return result;
+}
+
+function binaryPress({ source, cells, size, animated, operandRound = 1 }: PressInput) {
   const rgba = source instanceof Uint8ClampedArray ? source : new Uint8ClampedArray(source);
   const length = size * size;
   if (rgba.length !== 4 * length) throw new Error('The source board dimensions do not match.');

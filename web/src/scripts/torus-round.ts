@@ -73,10 +73,52 @@ export function rasterizeRows(rows: bigint[]) {
   return { rgba: pixels.buffer, count };
 }
 
-export function renderRound({ cells, size, round }: RoundRequest) {
-  checkRound(round, size);
+function initialRows(size: number) {
   const center = Math.floor(size / 2);
   const rows = Array<bigint>(size).fill(0n);
   rows[center] = 1n << BigInt(center);
-  return rasterizeRows(multiplyRowsByRound(rows, cells, round));
+  return rows;
+}
+
+export function renderRound({ cells, size, round }: RoundRequest) {
+  checkRound(round, size);
+  return rasterizeRows(multiplyRowsByRound(initialRows(size), cells, round));
+}
+
+// Colors describe the last single press, even when a shortcut skipped rounds.
+// Reduce all the earlier rounds to parity, then keep every hit of the final one.
+export function roundHits({ cells, size, round }: Pick<RoundRequest, "cells" | "size" | "round">): Uint8Array<ArrayBuffer> {
+  checkRound(round, size);
+  if (cells.length > 255) throw new RangeError("The stamp has too many marked cells.");
+  const start = initialRows(size);
+  const previous = round === 1 ? start : multiplyRowsByRound(start, cells, round - 1);
+  const marks = new Uint8Array(size * size);
+  forEachMark(previous, index => { marks[index] = 1; });
+
+  const hits = new Uint8Array(marks.length);
+  const input = new DataView(marks.buffer);
+  const output = new DataView(hits.buffer);
+  // The 11 by 11 editor permits at most 121 hits per cell, so we can add
+  // four adjacent bytes at once without carrying into a neighboring square.
+  function addRun(source: number, target: number, length: number) {
+    let i = 0;
+    for (; i + 4 <= length; i += 4) {
+      output.setUint32(target + i, output.getUint32(target + i, true) + input.getUint32(source + i, true), true);
+    }
+    for (; i < length; i++) hits[target + i] += marks[source + i];
+  }
+
+  for (const [dx, dy] of cells) {
+    const shift = (dx % size + size) % size;
+    const split = size - shift;
+    const down = (dy % size + size) % size;
+    for (let y = 0; y < size; y++) {
+      if (previous[y] === 0n) continue;
+      const source = y * size;
+      const target = ((y + down) % size) * size;
+      addRun(source, target + shift, split);
+      addRun(source + split, target, shift);
+    }
+  }
+  return hits;
 }

@@ -1,15 +1,19 @@
 import { animateStampPress } from "./animate-stamp-press";
 import { setUpCloseUp } from "./stamp-close-up";
 import { setUpIdentityHelp } from "./stamp-identity-help";
-import { renderRound, resultRound, type RoundRequest } from "./torus-round";
+import { resultRound } from "./torus-round";
+import { renderDisplayRound, type DisplayRequest } from "./stamp-colors";
+
+const colorOption = document.querySelector<HTMLInputElement>("#stamp-colors")!;
+colorOption.checked = true;
 
 type Board = { rgba: ArrayBuffer; count: number };
 type WorkerReply = (Board & { id: number }) | { id: number; error: string };
 
 let worker: Worker | undefined;
 let nextId = 0;
-async function calculate(cells: number[][], size: number, round: number, signal: AbortSignal): Promise<Board> {
-  const request: RoundRequest = { id: ++nextId, cells, size, round };
+async function calculate(cells: number[][], size: number, round: number, color: boolean, signal: AbortSignal): Promise<Board> {
+  const request: DisplayRequest = { id: ++nextId, cells, size, round, color };
   signal.throwIfAborted();
   let abort: (() => void) | undefined;
   let unreadable: (() => void) | undefined;
@@ -32,7 +36,7 @@ async function calculate(cells: number[][], size: number, round: number, signal:
     worker?.terminate();
     worker = undefined;
     signal.throwIfAborted();
-    return renderRound(request);
+    return renderDisplayRound(request);
   } finally {
     if (abort) signal.removeEventListener("abort", abort);
     if (worker && unreadable) worker.removeEventListener("messageerror", unreadable);
@@ -146,13 +150,14 @@ export function setUpStampCard(card: HTMLElement) {
     card.dataset.drawn = "";
   }
 
-  function selectRound(nextRound: number, product?: { a: number; b: number }) {
+  function selectRound(nextRound: number, product?: { a: number; b: number }, recolor = false) {
     controller?.abort();
     pendingImage = undefined;
     waiting.delete(card);
     round = nextRound;
+    const color = colorOption.checked;
     setIdentityShown(false);
-    updateControls();
+    if (!recolor) updateControls();
     status.textContent = "";
     if (custom && !cells.length) { closeUp.clear(); return; }
     if (round === size && !product && !custom) {
@@ -180,7 +185,7 @@ export function setUpStampCard(card: HTMLElement) {
       if (product) {
         // A partial animation is disposable. The product itself is F^(a+b).
         try {
-          finish(renderRound({ id: 0, cells, size, round: nextRound }));
+          finish(renderDisplayRound({ id: 0, cells, size, round: nextRound, color }));
           return;
         } catch (displayError) { error = displayError; }
       }
@@ -202,7 +207,8 @@ export function setUpStampCard(card: HTMLElement) {
 
     waiting.set(card, async () => {
       try {
-        const board = await calculate(cells, size, product?.a ?? round, signal);
+        // Animation sources must stay binary. Color belongs to the displayed result.
+        const board = await calculate(cells, size, product?.a ?? round, !product && color, signal);
         if (signal.aborted) return;
         if (!product) {
           finish(board);
@@ -215,7 +221,7 @@ export function setUpStampCard(card: HTMLElement) {
         canvas.setAttribute("aria-label", `Combining rounds ${product.a} and ${product.b} of ${name}.`);
         // Animation continues on this card while the shared worker serves the others.
         void animateStampPress({
-          canvas, closeUp, size, cells, source: board.rgba, operandRound: product.b, signal,
+          canvas, closeUp, size, cells, source: board.rgba, operandRound: product.b, colorRound: color ? nextRound : undefined, signal,
           onPhase: text => { if (!signal.aborted) status.textContent = text; },
         }).then(board => finish(board, true)).catch(failed);
       } catch (error) {
@@ -224,6 +230,14 @@ export function setUpStampCard(card: HTMLElement) {
     });
     void runQueue();
   }
+
+  colorOption.addEventListener("change", () => {
+    for (const image of card.querySelectorAll<HTMLImageElement>("img[data-mono]")) {
+      const mono = image.dataset.mono!;
+      image.src = colorOption.checked ? mono.replace(".png", "-color.png") : mono;
+    }
+    if (cells.length) selectRound(round, undefined, true);
+  });
 
   function updateBounds() {
     input.max = multiplier.max = String(size);

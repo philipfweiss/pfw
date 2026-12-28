@@ -1,4 +1,4 @@
-import { selectDetailRegion, type DetailRegion } from './stamp-press-frames';
+import { isBlank, selectDetailRegion, type DetailRegion } from './stamp-press-frames';
 
 type Stage = 'place' | 'cancel' | 'final';
 
@@ -13,7 +13,7 @@ if (toggle) {
     reader.toggleAttribute('data-stamp-close-ups', toggle.checked);
   });
   // Keep the viewport control outside the article's query container.
-  const option = toggle.closest<HTMLLabelElement>('.close-up-option')!;
+  const option = toggle.closest<HTMLElement>('.stamp-options')!;
   reader.insertBefore(option, reader.querySelector('main'));
   option.hidden = false;
 }
@@ -38,19 +38,19 @@ export function setUpCloseUp(card: HTMLElement) {
     if (toggle.checked) refresh?.();
   });
 
-  function draw(region: DetailRegion, size: number, stage: Stage, hits: ArrayLike<number>, origin?: number) {
+  function draw(region: DetailRegion, size: number, stage: Stage, hits: ArrayLike<number>, origin?: number, colors?: string[]) {
     whenVisible(() => {
       try {
         const context = canvas.getContext('2d');
         if (!context) { clear(); return; }
-        paint(context, region, size, stage, hits, origin);
+        paint(context, region, size, stage, hits, origin, colors);
       } catch {
         clear();
       }
     });
   }
 
-  function paint(context: CanvasRenderingContext2D, region: DetailRegion, size: number, stage: Stage, hits: ArrayLike<number>, origin?: number) {
+  function paint(context: CanvasRenderingContext2D, region: DetailRegion, size: number, stage: Stage, hits: ArrayLike<number>, origin?: number, colors?: string[]) {
     const { width } = region;
     const span = canvas.width;
     const step = span / width;
@@ -64,11 +64,12 @@ export function setUpCloseUp(card: HTMLElement) {
       const x = i % width;
       const y = Math.floor(i / width);
       const dark = Boolean(n & 1);
-      context.fillStyle = dark ? '#000' : stage === 'cancel' ? '#dedede' : '#898989';
+      const ink = colors?.[i] ?? '#000';
+      context.fillStyle = dark ? ink : stage === 'cancel' ? '#dedede' : '#898989';
       context.fillRect(x * step, y * step, step, step);
       // At this scale only short counts are legible. The shading still shows parity.
       if (stage !== 'final' && n > 1 && n < 100) {
-        context.fillStyle = dark ? '#fff' : '#111';
+        context.fillStyle = dark && !(colors && (n === 5 || n === 7)) ? '#fff' : '#111';
         context.font = `600 ${step * (n < 10 ? .88 : .72)}px system-ui, sans-serif`;
         context.fillText(String(n), (x + .5) * step, (y + .54) * step);
       }
@@ -99,15 +100,19 @@ export function setUpCloseUp(card: HTMLElement) {
     view.hidden = outline.hidden = false;
   }
 
-  function showStill(rgba: Uint8ClampedArray, size: number) {
-    const region = selectDetailRegion(rgba, size);
+  function showStill(rgba: Uint8ClampedArray, size: number, region = selectDetailRegion(rgba, size)) {
+    const colors: string[] = [];
     const cells = new Uint8Array(region.width ** 2);
     for (let i = 0; i < cells.length; i++) {
       const x = region.x + i % region.width;
       const y = region.y + Math.floor(i / region.width);
-      cells[i] = Number(rgba[4 * (y * size + x)] === 0);
+      const index = y * size + x;
+      if (isBlank(rgba, index)) continue;
+      cells[i] = 1;
+      const p = index * 4;
+      colors[i] = `rgb(${rgba[p]} ${rgba[p + 1]} ${rgba[p + 2]})`;
     }
-    draw(region, size, 'final', cells);
+    draw(region, size, 'final', cells, undefined, colors);
   }
 
   function sampleImage(image: HTMLImageElement, size: number) {
@@ -118,11 +123,6 @@ export function setUpCloseUp(card: HTMLElement) {
       if (!sampler) { clear(); return; }
       sampler.drawImage(image, 0, 0, size, size);
       const rgba = sampler.getImageData(0, 0, size, size).data;
-      // PNG readback can turn black into near-black after browser color conversion.
-      // Normalize once so region selection and cell counts use the same binary pixels.
-      for (let i = 0; i < rgba.length; i += 4) {
-        rgba[i] = rgba[i + 1] = rgba[i + 2] = rgba[i] < 128 ? 0 : 255;
-      }
       showStill(rgba, size);
     } catch {
       clear();
