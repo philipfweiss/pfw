@@ -1,23 +1,25 @@
 ---
-import { render } from "astro:content";
-import type { CollectionEntry } from "astro:content";
+import { render, type CollectionEntry } from "astro:content";
 import BlogReader from "../../layouts/BlogReader.astro";
 import { getBlogPosts } from "../../lib/blog";
 
 interface Props {
-  post: CollectionEntry<"blog">;
-  posts: CollectionEntry<"blog">[];
+  post: CollectionEntry<"blog"> | null;
+  posts: Awaited<ReturnType<typeof getBlogPosts>>;
 }
 
 export async function getStaticPaths() {
   const posts = await getBlogPosts();
-  return posts.map(post => ({ params: { slug: post.id }, props: { post, posts } }));
+  return [
+    { params: { slug: undefined }, props: { post: posts[0] ?? null, posts } },
+    ...posts.map(post => ({ params: { slug: post.id }, props: { post, posts } })),
+  ];
 }
 
 const { post, posts } = Astro.props;
-const { Content } = await render(post);
+const Content = post ? (await render(post)).Content : null;
 ---
 
 <BlogReader post={post} posts={posts}>
-  <Content />
+  {Content && <Content />}
 </BlogReader>

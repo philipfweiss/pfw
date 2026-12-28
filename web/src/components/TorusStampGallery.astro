@@ -5,7 +5,7 @@ import TorusStampCard from "./TorusStampCard.astro";
 ---
 
 <CustomTorusStamp />
-<div class="stamp-gallery">
+<div class="stamp-gallery" id="stamp-gallery" role="region" aria-label="Stamp gallery">
   <div class="stamp-grid">
     {stamps.map(stamp => <TorusStampCard stamp={stamp} />)}
   </div>

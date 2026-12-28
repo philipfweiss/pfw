@@ -1,23 +1,30 @@
 ---
-import type { CollectionEntry } from "astro:content";
+import type { getBlogPosts } from "../lib/blog";
 
 interface Props {
-  posts: CollectionEntry<"blog">[];
-  current?: string;
+  posts: Awaited<ReturnType<typeof getBlogPosts>>;
+  current: string;
 }
 
 const { posts, current } = Astro.props;
-const shortDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 ---
 
 <nav aria-label="Blog posts" class="blog-contents">
   <ol>
-    {posts.map(({ id, data }) => (
+    {posts.map(({ id, data, sections }) => (
       <li>
-        <a href={`/blog/${id}/`} aria-current={id === current ? "page" : undefined}>
-          <time datetime={data.date.toISOString().slice(0, 10)}>{shortDate.format(data.date)}</time>
+        <a href={id === current ? "#article" : `/blog/${id}/`} aria-current={id === current ? "page" : undefined}>
           <span>{data.title}</span>
         </a>
+        {sections.length > 0 && (
+          <ol class="blog-sections">
+            {sections.map(section => (
+              <li class:list={[{ "blog-subsection": section.depth === 3 }]}>
+                <a href={`${id === current ? "" : `/blog/${id}/`}#${section.id}`}>{section.title}</a>
+              </li>
+            ))}
+          </ol>
+        )}
       </li>
     ))}
   </ol>
