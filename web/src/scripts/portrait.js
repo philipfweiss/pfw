@@ -1,23 +1,4 @@
-/* =====================================================================
-   THE PAINTING CHAIN — the portrait paints itself the way a person would
-
-   ACT I · graphite (~15s)
-     1. the head first — eyes, nose, the smile, working outward
-     2. shoulders and the hoodie
-     3. placing the background — pool edge, lights, foliage
-     4. hatching: the figure shaded first, then the scene
-     — then the artist steps back (2s of stillness) —
-
-   ACT II · watercolor (~30s) — one pigment at a time
-     The image is segmented into regions (string lights, garden, far
-     lights, stonework, pool, hoodie, skin, hair & beard) by color +
-     position. The painter does each region with its own brush,
-     background → figure, light → dark, rinsing between, and saves
-     the smallest brush for the eyes and smile at the very end.
-
-   The photo and its figure/background segmentation (u2net_human_seg)
-   ship as static assets; everything else is computed in the browser.
-   ===================================================================== */
+import { pencil, figure, background } from "./portrait-paths.js";
 
 const IMG_SRC = "/portrait.jpg";
 const MASK_SRC = "/portrait-mask.png";
@@ -56,40 +37,9 @@ function layer() {
   c.height = H;
   return c;
 }
-const colorL = layer(),
-  sketchL = layer();
-const maskS = layer();
-const maskCF = layer(),
-  maskCB = layer(); // color reveal: figure / background
-const clipF = layer(),
-  clipB = layer(); // feathered silhouette clips
-const scrA = layer(),
-  scrB = layer();
-const compS = layer(),
-  compC = layer();
-const cS = maskS.getContext("2d");
-const cCF = maskCF.getContext("2d"),
-  cCB = maskCB.getContext("2d");
-
-const img = new Image(),
-  maskImg = new Image();
-
-const CX = W * 0.5,
-  CY = H * 0.4; // face center
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
-const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-
-/* =====================================================================
-   IMAGE ANALYSIS: pencil layer, edge field, and semantic regions
-   ===================================================================== */
-let edgeMag, edgeAng, EW, EH;
-const DS = 4;
-
-/* region ids */
-const R = { BG: 0, LIGHTS: 1, GREEN: 2, POOL: 3, STONE: 4, SHIRT: 5, SKIN: 6, HAIR: 7 };
-const R_NAMES = ["bg", "lights", "green", "pool", "stone", "shirt", "skin", "hair"];
-let regionMap, regionCells, figMask;
+const img = new Image(), maskImg = new Image();
+const colorL = layer(), sketchL = layer(), silhouette = layer();
+const lights = [], pool = [];
 
 function makeSketch() {
   const c = colorL.getContext("2d");
@@ -126,118 +76,38 @@ function makeSketch() {
   }
   sctx.globalAlpha = 1;
 
-  /* --- edge field --- */
-  EW = Math.floor(W / DS);
-  EH = Math.floor(H / DS);
-  const small = new Float32Array(EW * EH);
-  for (let y = 0; y < EH; y++)
-    for (let x = 0; x < EW; x++) {
-      let s = 0;
-      for (let dy = 0; dy < DS; dy++)
-        for (let dx = 0; dx < DS; dx++) s += g[(y * DS + dy) * W + (x * DS + dx)];
-      small[y * EW + x] = s / (DS * DS);
-    }
-  const sm = boxBlur(small, EW, EH, 1);
-  edgeMag = new Float32Array(EW * EH);
-  edgeAng = new Float32Array(EW * EH);
-  for (let y = 1; y < EH - 1; y++)
-    for (let x = 1; x < EW - 1; x++) {
-      const i = y * EW + x;
-      const gx =
-        sm[i + 1] - sm[i - 1] + 0.5 * (sm[i - EW + 1] - sm[i - EW - 1]) + 0.5 * (sm[i + EW + 1] - sm[i + EW - 1]);
-      const gy =
-        sm[i + EW] - sm[i - EW] + 0.5 * (sm[i + EW - 1] - sm[i - EW - 1]) + 0.5 * (sm[i + EW + 1] - sm[i - EW + 1]);
-      edgeMag[i] = Math.hypot(gx, gy);
-      edgeAng[i] = Math.atan2(gy, gx) + Math.PI / 2;
+  const clip = silhouette.getContext("2d");
+  clip.drawImage(maskImg, 0, 0, W, H);
+  const mask = clip.getImageData(0, 0, W, H);
+  for (let i = 0; i < mask.data.length; i += 4) mask.data[i + 3] = mask.data[i];
+  clip.putImageData(mask, 0, 0);
+
+  // Sample actual highlights and reflections for the finished painting.
+  for (let y = 2; y < H; y += 4)
+    for (let x = 2; x < W; x += 4) {
+      const i = (y * W + x) * 4;
+      if (mask.data[i + 3] > 127) continue;
+      const r = src.data[i], g = src.data[i + 1], b = src.data[i + 2];
+      if (y < H * 0.15 && r > 245 && g > 230 && r >= g) lights.push({ x, y });
+      if (y > H * 0.59 && g > r * 1.1 && b > r * 1.1) pool.push({ x, y });
     }
 
-  /* --- figure mask: the segmentation model's verdict, per cell --- */
-  const mc = document.createElement("canvas");
-  mc.width = EW;
-  mc.height = EH;
-  const mcx = mc.getContext("2d");
-  mcx.drawImage(maskImg, 0, 0, EW, EH);
-  const md = mcx.getImageData(0, 0, EW, EH).data;
-  figMask = new Uint8Array(EW * EH);
-  for (let i = 0; i < EW * EH; i++) figMask[i] = md[i * 4] > 127 ? 1 : 0;
-
-  /* feathered full-res silhouette clips: a wash on one side can bleed a
-     few soft pixels over the line (like wet paint), but no further */
-  const tt = document.createElement("canvas");
-  tt.width = EW;
-  tt.height = EH;
-  const tx = tt.getContext("2d");
-  const tim = tx.createImageData(EW, EH);
-  for (let i = 0; i < EW * EH; i++) {
-    tim.data[i * 4] = tim.data[i * 4 + 1] = tim.data[i * 4 + 2] = 255;
-    tim.data[i * 4 + 3] = md[i * 4]; // alpha = segmentation value
-  }
-  tx.putImageData(tim, 0, 0);
-  const fx = clipF.getContext("2d");
-  fx.clearRect(0, 0, W, H);
-  fx.filter = "blur(5px)";
-  fx.drawImage(tt, 0, 0, W, H);
-  fx.filter = "none";
-  const bx = clipB.getContext("2d");
-  bx.clearRect(0, 0, W, H);
-  bx.fillStyle = "#fff";
-  bx.fillRect(0, 0, W, H);
-  bx.globalCompositeOperation = "destination-out";
-  bx.drawImage(clipF, 0, 0);
-  bx.globalCompositeOperation = "source-over";
-
-  /* --- semantic regions: figure/background FIRST, then color within --- */
-  regionMap = new Uint8Array(EW * EH);
-  regionCells = R_NAMES.map(() => []);
-
-  for (let ey = 0; ey < EH; ey++)
-    for (let ex = 0; ex < EW; ex++) {
-      const px = Math.min(W - 1, ex * DS + (DS >> 1)),
-        py = Math.min(H - 1, ey * DS + (DS >> 1));
-      const q = (py * W + px) * 4;
-      const r = src.data[q],
-        gg = src.data[q + 1],
-        b = src.data[q + 2];
-      const id = classify(r, gg, b, px, py, figMask[ey * EW + ex]);
-      const i = ey * EW + ex;
-      regionMap[i] = id;
-      regionCells[id].push({ x: px, y: py });
-    }
+  // Tint each source once. All the in-between frames use the same light.
+  applyDaylight(c);
+  sctx.globalCompositeOperation = "multiply";
+  sctx.fillStyle = "#fbf6ea";
+  sctx.fillRect(0, 0, W, H);
+  sctx.globalCompositeOperation = "source-over";
+  applyDaylight(sctx);
 }
 
-function classify(r, g, b, x, y, fig) {
-  const mx = Math.max(r, g, b),
-    mn = Math.min(r, g, b);
-  const light = mx / 255,
-    sat = mx ? (mx - mn) / mx : 0;
-  const ny = y / H;
-
-  if (fig) {
-    /* ON the figure — only figure pigments are possible here */
-    if (light < 0.45 && r >= g * 0.9) return R.HAIR; // hair & beard
-    if (r > g * 1.05 && r - b > 30 && light < 0.93) return R.SKIN; // skin
-    return R.SHIRT; // the hoodie
-  }
-
-  /* BACKGROUND — never touches the figure */
-  if (g > r * 1.02 && b > r * 1.02 && ny > 0.42) return R.POOL;
-  if (g > r * 1.04 && g > b * 1.06 && ny < 0.68) return R.GREEN;
-  if (light > 0.86 && r >= g && g >= b * 0.9 && ny < 0.3) return R.LIGHTS;
-  if (sat < 0.35 && light > 0.3 && light < 0.75 && ny > 0.38 && ny < 0.68) return R.STONE;
-  return R.BG;
-}
-
-function regionAt(x, y) {
-  const ex = Math.min(EW - 1, Math.max(0, Math.round(x / DS)));
-  const ey = Math.min(EH - 1, Math.max(0, Math.round(y / DS)));
-  return regionMap[ey * EW + ex];
-}
-
-function tangentAt(x, y, fallback) {
-  const ex = Math.min(EW - 2, Math.max(1, Math.round(x / DS)));
-  const ey = Math.min(EH - 2, Math.max(1, Math.round(y / DS)));
-  const i = ey * EW + ex;
-  return edgeMag[i] > 6 ? edgeAng[i] : fallback;
+function applyDaylight(c) {
+  if (!TOD_TINT) return;
+  c.save();
+  c.globalCompositeOperation = TOD_TINT.op;
+  c.fillStyle = TOD_TINT.color;
+  c.fillRect(0, 0, W, H);
+  c.restore();
 }
 
 function boxBlur(a, w, h, r) {
@@ -263,479 +133,228 @@ function boxBlur(a, w, h, r) {
   return out2;
 }
 
-/* =====================================================================
-   PLANNING — everything happens in a human order
-   ===================================================================== */
-let sketchGroups = []; // [{strokes, t0, t1}]
-let washGroups = []; // [{stamps, t0, t1, clip}]
-let TOTAL = 0;
-
-const isSubject = (id) => id === R.SKIN || id === R.HAIR || id === R.SHIRT;
-
-function planAll() {
-  /* ---------- ACT I: pencil ---------- */
-  const faceC = [],
-    figC = [],
-    bgC = [];
-  const step = 5;
-  for (let ey = 2; ey < EH - 2; ey += step)
-    for (let ex = 2; ex < EW - 2; ex += step) {
-      const m = edgeMag[ey * EW + ex];
-      if (m <= 14) continue;
-      const x = ex * DS,
-        y = ey * DS,
-        id = regionMap[ey * EW + ex];
-      const s = makeContour(x, y);
-      if ((id === R.SKIN || id === R.HAIR) && y < H * 0.66) faceC.push(s);
-      else if (isSubject(id) || id === R.SKIN) figC.push(s);
-      else bgC.push(s);
+// An uneven, feathered footprint. The paper grain stays in the source art.
+// Vary the pressure and position once per replay so frames never resample them.
+function brushTip(bleed) {
+  const tip = document.createElement("canvas");
+  tip.width = tip.height = 192;
+  const c = tip.getContext("2d");
+  const data = c.createImageData(tip.width, tip.height);
+  for (let y = 0; y < tip.height; y++)
+    for (let x = 0; x < tip.width; x++) {
+      const dx = (x + 0.5) / tip.width * 2 - 1, dy = (y + 0.5) / tip.height * 2 - 1;
+      const a = Math.atan2(dy, dx);
+      const edge = 0.89 + 0.05 * Math.sin(5 * a) + 0.04 * Math.cos(9 * a) + 0.02 * Math.sin(23 * a);
+      const d = Math.hypot(dx, dy) / edge;
+      const core = smooth((1 - d * bleed) / 0.52);
+      // A little pigment diffuses beyond the bristles on damp paper.
+      const wash = 0.29 * smooth((1 - d) / 0.62);
+      data.data[(y * tip.width + x) * 4 + 3] = 255 * Math.max(core, wash);
     }
-  // the head: start at the eyes and work outward
-  faceC.sort(
-    (a, b) =>
-      dist(a.pts[0], { x: CX, y: CY }) + Math.random() * 90 - (dist(b.pts[0], { x: CX, y: CY }) + Math.random() * 90),
-  );
-  // the figure: shoulders first, downward
-  figC.sort((a, b) => a.pts[0].y + Math.random() * 140 - (b.pts[0].y + Math.random() * 140));
-  // background: from just behind the figure, outward
-  bgC.sort(
-    (a, b) =>
-      dist(a.pts[0], { x: CX, y: CY }) + Math.random() * 160 - (dist(b.pts[0], { x: CX, y: CY }) + Math.random() * 160),
-  );
+  c.putImageData(data, 0, 0);
+  return tip;
+}
 
-  // shading: figure first, then the scene, each swept top → bottom
-  const shadeFig = [],
-    shadeBg = [];
-  const grid = 8;
-  for (let gy = 0; gy < grid; gy++)
-    for (let gx = 0; gx < grid; gx++) {
-      const x = ((gx + 0.5 + (Math.random() - 0.5) * 0.7) * W) / grid;
-      const y = ((gy + 0.5 + (Math.random() - 0.5) * 0.7) * H) / grid;
-      const n = 2 + ((Math.random() * 2) | 0);
-      const bucket = isSubject(regionAt(x, y)) ? shadeFig : shadeBg;
-      for (let k = 0; k < n; k++) bucket.push(makeHatch(x, y));
+function smooth(fraction) {
+  const p = Math.max(0, Math.min(1, fraction));
+  return p * p * (3 - 2 * p);
+}
+
+const bleed = 1.7;
+const graphiteTip = brushTip(1), watercolorTip = brushTip(bleed);
+
+// Round each corner with a quadratic between adjacent midpoints. Measure
+// the curve as we go so a tight bend and a long sweep have the same speed.
+function trace(path, radius) {
+  const points = [];
+  let length = 0;
+  const vary = () => (Math.random() - 0.5) * radius * 0.24;
+  const coords = path.map((v) => v + vary());
+  let x = coords[0], y = coords[1];
+  points.push({ x, y, length });
+  for (let i = 0; i < coords.length; i += 2) {
+    const cx = coords[i], cy = coords[i + 1];
+    const endX = (cx + (coords[i + 2] ?? cx)) / 2;
+    const endY = (cy + (coords[i + 3] ?? cy)) / 2;
+    for (let step = 1; step <= 16; step++) {
+      const u = step / 16, v = 1 - u;
+      const px = v * v * x + 2 * u * v * cx + u * u * endX;
+      const py = v * v * y + 2 * u * v * cy + u * u * endY;
+      const prev = points[points.length - 1];
+      length += Math.hypot(px - prev.x, py - prev.y);
+      points.push({ x: px, y: py, length });
     }
-  const sweep = (a, b) =>
-    a.pts[0].y + a.pts[0].x * 0.3 + Math.random() * 120 - (b.pts[0].y + b.pts[0].x * 0.3 + Math.random() * 120);
-  shadeFig.sort(sweep);
-  shadeBg.sort(sweep);
+    x = endX;
+    y = endY;
+  }
+  return { points, length };
+}
 
-  sketchGroups = [
-    { strokes: faceC, t0: 0.0, t1: 3.8 },
-    { strokes: figC, t0: 3.6, t1: 6.2 },
-    { strokes: bgC, t0: 6.0, t1: 9.2 },
-    { strokes: shadeFig, t0: 9.0, t1: 11.2 },
-    { strokes: shadeBg, t0: 11.0, t1: 13.0 },
-  ];
-  /* 13.0–15.0: the artist steps back to check the drawing */
-
-  /* ---------- ACT II: watercolor — ~20 focused passes ----------
-     Each region is split into spatial sub-areas (k-means). The brush
-     does ONE sub-area at a time, and inside it the stamps are ordered
-     along a continuous nearest-neighbor path — so the brush travels,
-     it doesn't scatter. Big wet strokes walk the area first, then a
-     second, smaller pass refines the same ground. ---------------- */
-  const PAUSE_END = 15.0;
-  const sequence = [
-    // region id, seconds, what the brush is doing, [big, small] stamp radii
-    // — the figure first: face, then hair, then its details, then the hoodie —
-    [R.SKIN, 3.6, "warm sienna — the face first", [70, 36]],
-    [R.HAIR, 2.8, "dark umber — hair and beard", [55, 30]],
-    ["detail", 3.4, "the finest brush — eyes, then the smile", null],
-    [R.SHIRT, 3.8, "pale cream — the hoodie, wet and loose", [110, 55]],
-    ["rinse", 0.9, "rinsing the brush — now the world around", null],
-    // — then the scene fills in behind the finished figure —
-    [R.LIGHTS, 3.2, "pale gold — the string lights", [120, 60]],
-    [R.GREEN, 3.6, "sap green — the garden behind", [110, 55]],
-    [R.BG, 2.6, "soft washes for the far lights", [130, 65]],
-    [R.STONE, 2.4, "a warm gray — the stone edge", [95, 50]],
-    [R.POOL, 3.8, "a wide flat brush of teal — the pool", [140, 70]],
-  ];
-
-  washGroups = [];
-  let t = PAUSE_END;
-
-  for (const [id, dur, , radii] of sequence) {
-    if (id === "rinse") {
-      t += dur; // a beat of stillness while the brush rinses
-      continue;
-    }
-
-    if (id === "detail") {
-      // two deliberate passes: the eyes, then the smile
-      const spots = [
-        { x: CX, y: CY - H * 0.035, sx: W * 0.16, sy: H * 0.055 },
-        { x: CX, y: CY + H * 0.1, sx: W * 0.11, sy: H * 0.05 },
-      ];
-      for (const sp of spots) {
-        const t0 = t + 0.15,
-          t1 = t + dur / 2;
-        t = t1;
-        let stamps = [];
-        for (let i = 0; i < 42; i++)
-          stamps.push({
-            x: sp.x + gauss() * sp.sx,
-            y: sp.y + gauss() * sp.sy,
-            r: 14 + Math.random() * 26,
-            a: 0.5,
-            ang: Math.random() * Math.PI,
-            elong: Math.random() * 0.6,
-          });
-        stamps = pathOrder(stamps);
-        washGroups.push({ stamps, t0, t1, clip: "fig" });
-      }
-      continue;
-    }
-
-    const cells = regionCells[id];
-    if (!cells.length) {
-      t += dur;
-      continue;
-    }
-
-    // split the region into 1–4 spatial sub-areas
-    const k = Math.max(1, Math.min(4, Math.round(cells.length / 2600)));
-    let clusters = kmeans(cells, k);
-    // paint the sub-areas in reading order: top → bottom, left → right
-    clusters.sort((a, b) => {
-      const ca = centroid(a),
-        cb = centroid(b);
-      return ca.y + ca.x * 0.35 - (cb.y + cb.x * 0.35);
-    });
-
-    const totalSize = clusters.reduce((s, c) => s + c.length, 0);
-
-    for (const cl of clusters) {
-      const share = cl.length / totalSize;
-      const t0 = t + 0.15,
-        t1 = t + Math.max(0.7, dur * share);
-      t = t1;
-      const [rBig, rSmall] = radii;
-      const nBig = clampN(cl.length / 300, 6, 24);
-      const nSmall = clampN(cl.length / 210, 8, 30);
-      const big = [],
-        small = [];
-      for (let i = 0; i < nBig; i++) {
-        const c = cl[(Math.random() * cl.length) | 0];
-        big.push({
-          x: c.x + (Math.random() - 0.5) * 24,
-          y: c.y + (Math.random() - 0.5) * 24,
-          r: rBig * (0.7 + Math.random() * 0.5),
-          a: 0.17,
-          ang: (Math.random() - 0.5) * 0.6,
-          elong: 1.6 + Math.random() * 1.2,
+function plan(draw, start) {
+  const graphite = draw === pencil;
+  const spread = graphite ? 0.09 : 0.46;
+  const marks = [];
+  let time = start;
+  draw((seconds, radius, ...paths) => {
+    const curves = paths.map((path) => trace(path, radius));
+    const speed = curves.reduce((sum, c) => sum + c.length, 0) / seconds;
+    for (const { points, length } of curves) {
+      const steps = Math.ceil(length / (radius * 0.22));
+      const duration = length / speed;
+      let i = 1;
+      for (let j = 0; j <= steps; j++) {
+        const fraction = j / steps;
+        const distance = fraction * length;
+        while (i < points.length - 1 && points[i].length < distance) i++;
+        const p = points[i - 1], q = points[i];
+        const u = (distance - p.length) / (q.length - p.length);
+        const pressure = 0.7 + 0.3 * Math.sin(fraction * Math.PI);
+        marks.push({
+          x: p.x + (q.x - p.x) * u,
+          y: p.y + (q.y - p.y) * u,
+          tip: graphite ? graphiteTip : watercolorTip,
+          r: radius * pressure * (0.9 + Math.random() * 0.2) * (graphite ? 1 : bleed),
+          alpha: (graphite ? 0.52 : 0.27) * pressure,
+          // Slow the hand slightly as it touches down and lifts.
+          time: time + duration * (fraction + 0.05 * Math.sin(2 * Math.PI * fraction)),
         });
       }
-      for (let i = 0; i < nSmall; i++) {
-        const c = cl[(Math.random() * cl.length) | 0];
-        small.push({
-          x: c.x + (Math.random() - 0.5) * 14,
-          y: c.y + (Math.random() - 0.5) * 14,
-          r: rSmall * (0.7 + Math.random() * 0.5),
-          a: 0.3,
-          ang: Math.random() * Math.PI,
-          elong: Math.random() * 0.9,
-        });
-      }
-      // wet pass walks the area first, refine pass retraces the same ground
-      const stamps = pathOrder(big).concat(pathOrder(small));
-      washGroups.push({ stamps, t0, t1, clip: isSubject(id) ? "fig" : "bg" });
+      time += duration;
+    }
+  });
+  return { draw, start, end: time + spread, spread, marks, settled: 0 };
+}
+
+// Work on one layer at a time. The base holds the previous passes, and
+// the mask holds only settled marks. Wet marks grow on a temporary layer.
+const base = layer(), texture = layer();
+const mask = layer().getContext("2d"), wet = layer().getContext("2d");
+
+function beginPass(pass) {
+  base.getContext("2d").drawImage(canvas, 0, 0);
+  mask.clearRect(0, 0, W, H);
+  const c = texture.getContext("2d");
+  if (pass.draw === pencil) {
+    c.drawImage(sketchL, 0, 0);
+  } else {
+    c.drawImage(colorL, 0, 0);
+    c.globalCompositeOperation = pass.draw === figure ? "destination-in" : "destination-out";
+    c.drawImage(silhouette, 0, 0);
+    c.globalCompositeOperation = "source-over";
+  }
+}
+
+function dab(c, mark, progress) {
+  const r = mark.r * (1 - 0.6 * (1 - progress) ** 2);
+  c.globalAlpha = mark.alpha * smooth(progress);
+  c.drawImage(mark.tip, mark.x - r, mark.y - r, 2 * r, 2 * r);
+}
+
+function renderPass(pass, t) {
+  const { marks, spread } = pass;
+  if (pass.settled === marks.length) return;
+  let left = W, top = H, right = 0, bottom = 0;
+  for (let i = pass.settled; i < marks.length && marks[i].time <= t; i++) {
+    const m = marks[i];
+    left = Math.min(left, m.x - m.r);
+    top = Math.min(top, m.y - m.r);
+    right = Math.max(right, m.x + m.r);
+    bottom = Math.max(bottom, m.y + m.r);
+    if (t >= m.time + spread) {
+      dab(mask, m, 1);
+      pass.settled++;
     }
   }
 
-  const DRY0 = t + 0.4,
-    DRY1 = DRY0 + 2.4;
-  washGroups.dry = [DRY0, DRY1];
-  TOTAL = DRY1;
+  // Rebuild only the patch touched by the brush. Repainting the same wet
+  // marks into the permanent mask would darken them on faster displays.
+  const x = Math.max(0, Math.floor(left)), y = Math.max(0, Math.floor(top));
+  const w = Math.min(W, Math.ceil(right)) - x, h = Math.min(H, Math.ceil(bottom)) - y;
+  if (w <= 0 || h <= 0) return;
+  wet.save();
+  wet.beginPath();
+  wet.rect(x, y, w, h);
+  wet.clip();
+  wet.clearRect(x, y, w, h);
+  wet.drawImage(mask.canvas, x, y, w, h, x, y, w, h);
+  for (let i = pass.settled; i < marks.length && marks[i].time <= t; i++) {
+    dab(wet, marks[i], (t - marks[i].time) / spread);
+  }
+  wet.globalAlpha = 1;
+  wet.globalCompositeOperation = "source-in";
+  wet.drawImage(texture, x, y, w, h, x, y, w, h);
+  wet.restore();
+  ctx.drawImage(base, x, y, w, h, x, y, w, h);
+  ctx.drawImage(wet.canvas, x, y, w, h, x, y, w, h);
 }
 
-const clampN = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
-
-function centroid(cells) {
-  let sx = 0,
-    sy = 0;
-  for (const c of cells) {
-    sx += c.x;
-    sy += c.y;
-  }
-  return { x: sx / cells.length, y: sy / cells.length };
-}
-
-/* simple k-means over region cells → spatially coherent sub-areas */
-function kmeans(cells, k) {
-  if (k <= 1 || cells.length < 120) return [cells];
-  const sorted = cells.slice().sort((a, b) => a.x + a.y - (b.x + b.y));
-  let centers = [];
-  for (let i = 0; i < k; i++) {
-    const s = sorted[Math.floor(((i + 0.5) * sorted.length) / k)];
-    centers.push({ x: s.x, y: s.y });
-  }
-  let groups = [];
-  for (let it = 0; it < 8; it++) {
-    groups = centers.map(() => []);
-    for (const c of cells) {
-      let bi = 0,
-        bd = Infinity;
-      for (let i = 0; i < k; i++) {
-        const d = (c.x - centers[i].x) ** 2 + (c.y - centers[i].y) ** 2;
-        if (d < bd) {
-          bd = d;
-          bi = i;
-        }
-      }
-      groups[bi].push(c);
-    }
-    for (let i = 0; i < k; i++) {
-      if (!groups[i].length) continue;
-      centers[i] = centroid(groups[i]);
-    }
-  }
-  return groups.filter((g) => g.length > 40);
-}
-
-/* greedy nearest-neighbor: turns a set of stamps into one brush journey */
-function pathOrder(st) {
-  if (st.length < 3) return st;
-  const rest = st.slice().sort((a, b) => a.y + a.x * 0.5 - (b.y + b.x * 0.5));
-  const out = [rest.shift()];
-  while (rest.length) {
-    const last = out[out.length - 1];
-    let bi = 0,
-      bd = Infinity;
-    for (let i = 0; i < rest.length; i++) {
-      const d = dist(last, rest[i]);
-      if (d < bd) {
-        bd = d;
-        bi = i;
-      }
-    }
-    out.push(rest.splice(bi, 1)[0]);
-  }
-  return out;
-}
-
-function makeContour(x, y) {
-  const pts = [{ x: x + (Math.random() - 0.5) * 6, y: y + (Math.random() - 0.5) * 6 }];
-  let ang = tangentAt(x, y, Math.random() * Math.PI);
-  if (Math.random() < 0.5) ang += Math.PI;
-  const segs = 3 + ((Math.random() * 4) | 0);
-  for (let i = 0; i < segs; i++) {
-    const last = pts[pts.length - 1];
-    const a2 = tangentAt(last.x, last.y, ang);
-    const flip = Math.abs(angDiff(a2, ang)) > Math.PI / 2 ? Math.PI : 0;
-    ang = ang + angDiff(a2 + flip, ang) * 0.55 + (Math.random() - 0.5) * 0.25;
-    const len = 12 + Math.random() * 16;
-    pts.push({ x: last.x + Math.cos(ang) * len, y: last.y + Math.sin(ang) * len });
-  }
-  return { pts, w: 10 + Math.random() * 8, blur: 5 };
-}
-
-function makeHatch(x, y) {
-  const base = -0.55 + (Math.random() - 0.5) * 0.25;
-  const pts = [{ x, y }];
-  let dir = 1;
-  const rows = 3 + ((Math.random() * 3) | 0);
-  for (let i = 0; i < rows; i++) {
-    const last = pts[pts.length - 1];
-    const len = 60 + Math.random() * 70;
-    pts.push({ x: last.x + Math.cos(base) * len * dir, y: last.y + Math.sin(base) * len * dir });
-    const l2 = pts[pts.length - 1];
-    pts.push({ x: l2.x + Math.cos(base + Math.PI / 2) * 16, y: l2.y + Math.sin(base + Math.PI / 2) * 16 });
-    dir *= -1;
-  }
-  return { pts, w: 30 + Math.random() * 26, blur: 22 };
-}
-
-/* ---------- mask drawing ---------- */
-function drawStroke(c, s, t) {
-  const n = Math.max(2, Math.ceil(s.pts.length * t));
-  c.save();
-  c.strokeStyle = "#fff";
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  c.lineWidth = s.w;
-  c.shadowColor = "#fff";
-  c.shadowBlur = s.blur;
-  c.beginPath();
-  c.moveTo(s.pts[0].x, s.pts[0].y);
-  for (let i = 1; i < n; i++) {
-    const p = s.pts[i],
-      q = s.pts[i - 1];
-    c.quadraticCurveTo(q.x, q.y, (q.x + p.x) / 2, (q.y + p.y) / 2);
-  }
-  c.stroke();
-  c.restore();
-}
-
-function drawBloom(c, st) {
-  c.save();
-  c.globalAlpha = st.a;
-  const lobes = 5 + ((Math.random() * 3) | 0);
-  for (let i = 0; i < lobes; i++) {
-    const along = (i / (lobes - 1) - 0.5) * st.r * st.elong;
-    const ox = Math.cos(st.ang) * along + (Math.random() - 0.5) * st.r * 0.5;
-    const oy = Math.sin(st.ang) * along + (Math.random() - 0.5) * st.r * 0.5;
-    const rr = st.r * (0.55 + Math.random() * 0.45);
-    const g = c.createRadialGradient(st.x + ox, st.y + oy, rr * 0.1, st.x + ox, st.y + oy, rr);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.75, "rgba(255,255,255,0.85)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(st.x + ox, st.y + oy, rr, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.restore();
-}
-
-/* ---------- the run loop ---------- */
-let elapsed = 0,
-  lastFrame = null,
-  rafId = null,
-  finished = false;
+let elapsed = 0, lastFrame = null, rafId = null, finished = false;
 let inView = !("IntersectionObserver" in window);
-let doneS = [],
-  doneW = [];
+let passes, dryStart;
 
-function progress(t, a, b) {
-  return Math.min(1, Math.max(0, (t - a) / (b - a)));
-}
-const easeOut = (x) => 1 - Math.pow(1 - x, 3);
-const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-
-/* Draw every stroke and stamp due by time t. */
-function advanceTo(t) {
-  /* pencil groups */
-  for (let gi = 0; gi < sketchGroups.length; gi++) {
-    const g = sketchGroups[gi];
-    const p = easeInOut(progress(t, g.t0, g.t1));
-    const target = Math.floor(p * g.strokes.length);
-    while (doneS[gi] < target) {
-      drawStroke(cS, g.strokes[doneS[gi]], 1);
-      doneS[gi]++;
-    }
-    if (doneS[gi] < g.strokes.length && p > 0) drawStroke(cS, g.strokes[doneS[gi]], p * g.strokes.length - target);
-  }
-
-  /* watercolor groups */
-  for (let gi = 0; gi < washGroups.length; gi++) {
-    const g = washGroups[gi];
-    const p = easeOut(progress(t, g.t0, g.t1));
-    const target = Math.floor(p * g.stamps.length);
-    const dst = g.clip === "fig" ? cCF : cCB;
-    while (doneW[gi] < target) {
-      drawBloom(dst, g.stamps[doneW[gi]]);
-      doneW[gi]++;
-    }
-  }
+function paint() {
+  stopAmbient();
+  finished = false;
+  repaintBtn.disabled = true;
+  const sketch = plan(pencil, 0);
+  const subject = plan(figure, sketch.end + 0.75);
+  const scene = plan(background, subject.end + 0.35);
+  passes = [sketch, subject, scene];
+  dryStart = scene.end;
+  elapsed = 0;
+  lastFrame = null;
+  ctx.fillStyle = "#fbf6ea";
+  ctx.fillRect(0, 0, W, H);
+  applyDaylight(ctx);
+  beginPass(sketch);
+  syncPlayback();
 }
 
 function frame(ts) {
-  if (lastFrame !== null) elapsed += ts - lastFrame;
+  // Skip the lost time if the browser stalls instead of jumping ahead.
+  if (lastFrame !== null) elapsed += Math.min(50, ts - lastFrame);
   lastFrame = ts;
   const t = elapsed / 1000;
-  if (t >= TOTAL) return finish();
-
-  advanceTo(t);
-  compose(progress(t, ...washGroups.dry));
+  const pass = passes[0];
+  if (pass && t >= pass.start) {
+    renderPass(pass, t);
+    if (t >= pass.end) {
+      passes.shift();
+      if (passes.length) beginPass(passes[0]);
+      else base.getContext("2d").drawImage(canvas, 0, 0);
+    }
+  } else if (t >= dryStart) {
+    const dry = smooth((t - dryStart) / 2.4);
+    if (dry === 1) return finish();
+    ctx.drawImage(base, 0, 0);
+    ctx.globalAlpha = dry;
+    ctx.drawImage(colorL, 0, 0);
+    ctx.globalAlpha = 1;
+  }
   updateFavicon(ts, false);
   rafId = requestAnimationFrame(frame);
 }
 
-function compose(dry) {
-  ctx.fillStyle = "#fbf6ea";
-  ctx.fillRect(0, 0, W, H);
-
-  const sc = compS.getContext("2d");
-  sc.clearRect(0, 0, W, H);
-  sc.drawImage(sketchL, 0, 0);
-  sc.globalCompositeOperation = "destination-in";
-  sc.drawImage(maskS, 0, 0);
-  sc.globalCompositeOperation = "source-over";
-  ctx.globalCompositeOperation = "multiply";
-  ctx.globalAlpha = 1 - dry * 0.35;
-  ctx.drawImage(compS, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "source-over";
-
-  const a = scrA.getContext("2d");
-  a.clearRect(0, 0, W, H);
-  a.drawImage(maskCF, 0, 0);
-  a.globalCompositeOperation = "destination-in";
-  a.drawImage(clipF, 0, 0);
-  a.globalCompositeOperation = "source-over";
-
-  const b = scrB.getContext("2d");
-  b.clearRect(0, 0, W, H);
-  b.drawImage(maskCB, 0, 0);
-  b.globalCompositeOperation = "destination-in";
-  b.drawImage(clipB, 0, 0);
-  b.globalCompositeOperation = "source-over";
-  a.drawImage(scrB, 0, 0);
-
-  // Dry the combined wash. Filling each clip separately leaves a pale seam
-  // along the feathered edge of the figure.
-  if (dry > 0) {
-    a.globalAlpha = dry;
-    a.fillStyle = "#fff";
-    a.fillRect(0, 0, W, H);
-    a.globalAlpha = 1;
-  }
-
-  const cc = compC.getContext("2d");
-  cc.clearRect(0, 0, W, H);
-  cc.drawImage(colorL, 0, 0);
-  cc.globalCompositeOperation = "destination-in";
-  cc.drawImage(scrA, 0, 0);
-  cc.globalCompositeOperation = "source-over";
-  ctx.drawImage(compC, 0, 0);
-
-  applyDaylight();
-}
-
-/* the hour's light, laid over painting and paper alike (the pane outside the
-   canvas gets the same shift via CSS [data-tod] so the sheet reads as one) */
-function applyDaylight() {
-  if (!TOD_TINT) return;
-  ctx.save();
-  ctx.globalCompositeOperation = TOD_TINT.op;
-  ctx.fillStyle = TOD_TINT.color;
-  ctx.fillRect(0, 0, W, H);
-  ctx.restore();
-}
-
-/* =====================================================================
-   AFTER THE PAINTING DRIES — the string lights breathe and the pool
-   keeps moving, barely.
-   ===================================================================== */
-
-let finalL = null; // the finished, daylit painting, baked once
-let ambientId = null;
+// Let the lights and pool fade into motion as the painting dries.
+let ambientId = null, ambientTime = 0, lastAmbient = null;
 let twinkles = [];
 let ripples = [];
 
-function bakeFinal() {
-  finalL = finalL || layer();
-  const f = finalL.getContext("2d");
-  f.clearRect(0, 0, W, H);
-  f.drawImage(canvas, 0, 0);
-}
-
 function setupAmbient() {
-  bakeFinal();
+  ambientTime = 0;
   const pick = (cells, n) => {
     const out = [];
     for (let i = 0; i < n && cells.length; i++) out.push(cells[(Math.random() * cells.length) | 0]);
     return out;
   };
-  twinkles = pick(regionCells[R.LIGHTS], 26).map((c) => ({
+  twinkles = pick(lights, 26).map((c) => ({
     x: c.x,
     y: c.y,
     r: 7 + Math.random() * 12,
     ph: Math.random() * Math.PI * 2,
     sp: 0.4 + Math.random() * 0.7,
   }));
-  ripples = pick(regionCells[R.POOL], 9).map((c) => ({
+  ripples = pick(pool, 9).map((c) => ({
     x: c.x,
     y: c.y,
     w: 70 + Math.random() * 90,
@@ -749,6 +368,7 @@ function startAmbient() {
   if (inView && !document.hidden && ambientId == null) ambientId = requestAnimationFrame(ambientFrame);
 }
 function stopAmbient() {
+  lastAmbient = null;
   if (ambientId != null) {
     cancelAnimationFrame(ambientId);
     ambientId = null;
@@ -757,45 +377,48 @@ function stopAmbient() {
 
 function ambientFrame(ts) {
   ambientId = null;
-  if (!finished || !finalL) return;
-  const t = ts / 1000;
-  ctx.drawImage(finalL, 0, 0);
+  if (!finished) return;
+  if (lastAmbient !== null) {
+    if (ts - lastAmbient < 1000 / 30 - 1) return startAmbient();
+    ambientTime += Math.min(100, ts - lastAmbient);
+  }
+  lastAmbient = ts;
+  const t = ambientTime / 1000;
+  ctx.drawImage(colorL, 0, 0);
 
-  if (!reducedMotion) {
+  ctx.save();
+  ctx.globalAlpha = smooth(t / 1.5);
+  ctx.globalCompositeOperation = "screen";
+  // The string lights are brighter after dark.
+  const boost = TOD === "night" ? 1.8 : 1;
+  for (const tw of twinkles) {
+    const a = (0.05 + 0.06 * (0.5 + 0.5 * Math.sin(t * tw.sp * Math.PI + tw.ph))) * boost;
+    const g = ctx.createRadialGradient(tw.x, tw.y, 0, tw.x, tw.y, tw.r * 2.2);
+    g.addColorStop(0, `rgba(255, 238, 190, ${a})`);
+    g.addColorStop(1, "rgba(255, 238, 190, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(tw.x, tw.y, tw.r * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Pool reflections
+  for (const rp of ripples) {
+    const a = 0.028 + 0.028 * (0.5 + 0.5 * Math.sin(t * rp.sp * Math.PI + rp.ph));
+    const x = rp.x + Math.sin(t * 0.35 + rp.ph) * 9;
     ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    /* the string lights breathe — brighter after dark */
-    const boost = TOD === "night" ? 1.8 : 1;
-    for (const tw of twinkles) {
-      const a = (0.05 + 0.06 * (0.5 + 0.5 * Math.sin(t * tw.sp * Math.PI + tw.ph))) * boost;
-      const g = ctx.createRadialGradient(tw.x, tw.y, 0, tw.x, tw.y, tw.r * 2.2);
-      g.addColorStop(0, `rgba(255, 238, 190, ${a})`);
-      g.addColorStop(1, "rgba(255, 238, 190, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(tw.x, tw.y, tw.r * 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    /* the pool keeps moving, barely */
-    for (const rp of ripples) {
-      const a = 0.028 + 0.028 * (0.5 + 0.5 * Math.sin(t * rp.sp * Math.PI + rp.ph));
-      const x = rp.x + Math.sin(t * 0.35 + rp.ph) * 9;
-      ctx.save();
-      ctx.translate(x, rp.y);
-      ctx.scale(1, 0.22);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rp.w);
-      g.addColorStop(0, `rgba(225, 255, 248, ${a})`);
-      g.addColorStop(1, "rgba(225, 255, 248, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, rp.w, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+    ctx.translate(x, rp.y);
+    ctx.scale(1, 0.22);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rp.w);
+    g.addColorStop(0, `rgba(225, 255, 248, ${a})`);
+    g.addColorStop(1, "rgba(225, 255, 248, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rp.w, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
-
-  ambientId = requestAnimationFrame(ambientFrame);
+  ctx.restore();
+  startAmbient();
 }
 
 /* ---------- the favicon paints along ---------- */
@@ -814,25 +437,6 @@ function updateFavicon(ts, force) {
   favLink.setAttribute("href", favC.toDataURL("image/png"));
 }
 
-/* ---------- lifecycle ---------- */
-function resetRun() {
-  cS.clearRect(0, 0, W, H);
-  cCF.clearRect(0, 0, W, H);
-  cCB.clearRect(0, 0, W, H);
-  stopAmbient();
-  finished = false;
-}
-
-function paint() {
-  resetRun();
-  planAll();
-  doneS = sketchGroups.map(() => 0);
-  doneW = washGroups.map(() => 0);
-  repaintBtn.disabled = true;
-  elapsed = 0;
-  syncPlayback();
-}
-
 function finish() {
   if (finished) return;
   finished = true;
@@ -841,7 +445,6 @@ function finish() {
     rafId = null;
   }
   ctx.drawImage(colorL, 0, 0);
-  applyDaylight();
   repaintBtn.disabled = false;
   document.getElementById("portrait-actions").removeAttribute("inert");
   updateFavicon(performance.now(), true);
