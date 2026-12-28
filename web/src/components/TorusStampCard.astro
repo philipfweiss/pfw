@@ -23,6 +23,7 @@ const helpId = `round-help-${id}`;
 <article class="stamp-card" data-primer={primer ? "" : undefined} data-torus-card={custom ? undefined : ""} data-custom-board={custom ? "" : undefined} data-drawn={custom ? "" : undefined} data-at-identity={custom ? undefined : ""} data-cells={JSON.stringify(stamp.cells)} aria-labelledby={`name-${id}`}>
   <h3 class:list={{ "sr-only": custom }} id={`name-${id}`}>{stamp.name}</h3>
   <div class="stamp-diagram">
+    <button type="button" data-view-stamp hidden aria-haspopup="dialog" aria-label={custom ? "View your stamp in 3D" : `View ${stamp.name} in 3D`}>3D</button>
     {!custom && <TorusStampShape name={stamp.name} cells={stamp.cells} />}
     <div class="stamp-close-up" hidden role="img" aria-label={`Cell close-up for ${stamp.name}`}>
       <canvas class="stamp-detail" width="288" height="288" aria-hidden="true"></canvas>
@@ -115,6 +116,19 @@ const helpId = `round-help-${id}`;
     width: 100%;
     margin: .4rem 0 .7rem;
   }
+  [data-view-stamp] {
+    grid-area: 1 / 1;
+    justify-self: start;
+    min-width: 2.7rem;
+    min-height: 2.5rem;
+    border-radius: .4rem;
+    background: var(--paper-deep);
+    font: 600 .85rem/1 var(--font-sans);
+    cursor: pointer;
+  }
+  [data-view-stamp]:hover { background: var(--highlight); }
+  [data-view-stamp]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  @media print { [data-view-stamp] { display: none; } }
   .stamp-diagram :global(.stamp-shape) { grid-column: 2; }
   .stamp-close-up {
     grid-column: 3;

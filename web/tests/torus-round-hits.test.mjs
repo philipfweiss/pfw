@@ -95,3 +95,18 @@ test("animation finishes in the same colors as a direct visit, even at wraparoun
     }
   }
 });
+
+test("the article's three-square example and Diamond lattice identity", () => {
+  const row = new Uint8Array(25);
+  row.fill(1, 11, 14);
+  const hits = press(row, [[-1,0],[0,0],[1,0]], 5).slice(10, 15);
+  assert.deepEqual([...hits], [1,2,3,2,1]);
+  assert.deepEqual([...hits].map(h => h % 2), [1,0,1,0,1]);
+
+  const request = { cells: diamond.cells, size: 127 };
+  const identity = roundHits({ ...request, round: 127 });
+  assert.equal(identity.filter(h => h % 2).length, 9492);
+  const after = press(identity, diamond.cells, 127).map(h => h % 2);
+  assert.equal(after.filter(Boolean).length, 8);
+  assert.deepEqual(after, roundHits({ ...request, round: 1 }));
+});

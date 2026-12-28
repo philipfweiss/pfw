@@ -86,6 +86,13 @@ export function setUpStampCard(card: HTMLElement) {
   let controller: AbortController | undefined;
   let pendingImage: HTMLImageElement | undefined;
 
+  const view = card.querySelector<HTMLButtonElement>("[data-view-stamp]")!;
+  view.hidden = false;
+  view.addEventListener("click", () => {
+    if (!cells.length) return;
+    card.dispatchEvent(new CustomEvent("stamp:view", { bubbles: true, detail: { name, round, size, cells } }));
+  });
+
   function updateIdentityActions() {
     const atIdentity = card.hasAttribute("data-at-identity") && input.valueAsNumber === size;
     mark.hidden = !atIdentity;
