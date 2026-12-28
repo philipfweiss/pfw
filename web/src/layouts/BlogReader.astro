@@ -6,7 +6,7 @@ import "@fontsource-variable/eb-garamond/wght-italic.css";
 import "../styles/blog.css";
 
 interface Props {
-  post: CollectionEntry<"blog"> | null;
+  post?: CollectionEntry<"blog">;
   posts: CollectionEntry<"blog">[];
 }
 
@@ -20,25 +20,24 @@ const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone:
   description={data?.description ?? data?.title ?? "Philip Weiss’s blog."}
   articlePath={post ? `/blog/${post.id}/` : undefined}
 >
-  <div class:list={["blog-reader", { "blog-reader-wide": data?.wide }]}>
-    <a class="blog-skip" href="#article">Skip to article</a>
-    <aside class="blog-rail" aria-label="Blog index">
+  <div class:list={["blog-reader", { "blog-reader-wide": data?.wide, "blog-archive": !post }]}>
+    {post && <a class="blog-skip" href="#article">Skip to article</a>}
+    <div class="blog-rail">
       <header class="blog-mast">
         <a class="blog-author" href="/">Philip Weiss</a>
-        <a class="blog-name" href="/blog/">Blog</a>
+        {post && <a class="blog-name" href="/blog/">Blog</a>}
       </header>
-      {posts.length > 0 && <>
+      {post && <>
         <div class="blog-desktop-contents">
-          <p class="blog-contents-label">Contents</p>
-          <BlogContents posts={posts} current={post?.id} />
+          <BlogContents posts={posts} current={post.id} />
         </div>
         <details class="blog-mobile-contents">
-          <summary>Contents</summary>
-          <BlogContents posts={posts} current={post?.id} />
+          <summary>Posts</summary>
+          <BlogContents posts={posts} current={post.id} />
         </details>
       </>}
-    </aside>
-    <main id="article" class="blog-page" tabindex="-1">
+    </div>
+    <main id={post ? "article" : undefined} class="blog-page" tabindex={post ? -1 : undefined}>
       {data ? (
         <article class="blog-article">
           <header class="blog-head">
@@ -49,7 +48,10 @@ const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone:
           <div class="blog-prose"><slot /></div>
         </article>
       ) : (
-        <div class="blog-head"><h1>Blog</h1><p>No posts yet.</p></div>
+        <div class="blog-index">
+          <header class="blog-head"><h1>Blog</h1></header>
+          {posts.length > 0 ? <BlogContents posts={posts} /> : <p>No posts yet.</p>}
+        </div>
       )}
     </main>
   </div>
