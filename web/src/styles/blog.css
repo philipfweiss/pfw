@@ -1,3 +1,6 @@
+/* Follow the homepage portrait panel as the light changes. */
+:root:has(.blog-reader) { --paper: var(--sheet); }
+
 .blog-reader {
   min-height: 100svh;
   background: var(--paper) var(--grain, none);
