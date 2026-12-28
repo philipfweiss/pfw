@@ -3,6 +3,7 @@ import type { CollectionEntry } from "astro:content";
 import type { getBlogPosts } from "../lib/blog";
 import Base from "./Base.astro";
 import BlogContents from "../components/BlogContents.astro";
+import BlogDate from "../components/BlogDate.astro";
 import "@fontsource-variable/eb-garamond/wght-italic.css";
 import "../styles/blog.css";
 
@@ -13,7 +14,6 @@ interface Props {
 
 const { post, posts } = Astro.props;
 const data = post?.data;
-const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 ---
 
 <Base
@@ -48,7 +48,7 @@ const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone:
       {data ? (
         <article class="blog-article">
           <header class="blog-head">
-            <time datetime={data.date.toISOString().slice(0, 10)}>{longDate.format(data.date)}</time>
+            <BlogDate date={data.date} />
             <h1>{data.title}</h1>
             {data.description && <p>{data.description}</p>}
           </header>

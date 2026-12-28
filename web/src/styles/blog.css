@@ -1,5 +1,6 @@
 .blog-reader {
   min-height: 100svh;
+  background: var(--paper) var(--grain, none);
   font-family: var(--font-serif);
 }
 
@@ -34,7 +35,7 @@
   justify-content: space-between;
   gap: .5rem;
   padding: .65rem max(1.25rem, calc((100% - var(--mast-measure, 39rem)) / 2));
-  background: var(--paper-deep);
+  background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
 .blog-mast { display: flex; align-items: baseline; flex-wrap: wrap; gap: .85rem; }
@@ -61,6 +62,7 @@
 }
 .blog-contents a[aria-current] { background: var(--highlight); }
 .blog-contents span { display: block; font-size: 1.05rem; font-weight: 600; }
+.blog-contents time { display: block; margin-top: .15rem; font-size: .8rem; color: var(--faded); }
 .blog-contents .blog-sections { margin: .25rem 0 0 .8rem; }
 .blog-sections a { font-size: .92rem; color: var(--faded); }
 .blog-sections a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .18em; }

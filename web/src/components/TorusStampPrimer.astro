@@ -51,7 +51,6 @@ const { stamp } = Astro.props;
   .stamp-primer :global(.example-right) { display: none; }
   .stamp-example { grid-area: example; width: min(100%, 21rem); align-self: start; justify-self: end; margin: 0; }
   :global(.blog-reader-wide) {
-    --paper: #fff;
     --paper-deep: #f5f5f5;
     --ink: #111;
     --faded: #484848;
@@ -60,10 +59,8 @@ const { stamp } = Astro.props;
     --highlight: #eee;
     --mast-measure: 70rem;
     color: var(--ink);
-    background: #fff;
     font-family: var(--font-sans);
   }
-  :global(.blog-reader-wide .blog-rail) { background: white; font-family: var(--font-sans); }
   :global(.blog-reader-wide .blog-author) { font-size: 1.04rem; font-weight: 650; letter-spacing: 0; }
   :global(.blog-reader-wide .blog-name) { font-size: .92rem; text-transform: none; letter-spacing: 0; }
   :global(.blog-reader-wide .blog-mobile-contents summary) { font-size: .9rem; }

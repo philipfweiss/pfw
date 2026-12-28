@@ -1,5 +1,6 @@
 ---
 import type { getBlogPosts } from "../lib/blog";
+import BlogDate from "./BlogDate.astro";
 
 interface Props {
   posts: Awaited<ReturnType<typeof getBlogPosts>>;
@@ -15,6 +16,7 @@ const { posts, current } = Astro.props;
       <li>
         <a href={id === current ? "#article" : `/blog/${id}/`} aria-current={id === current ? "page" : undefined}>
           <span>{data.title}</span>
+          <BlogDate date={data.date} />
         </a>
         {sections.length > 0 && (
           <ol class="blog-sections">
