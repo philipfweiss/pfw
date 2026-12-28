@@ -1,22 +1,15 @@
 ---
-interface Props { stamp: { id: string; name: string; cells: number[][] } }
+import StampPlayer from "./StampPlayer.astro";
+interface Props { stamp: { cells: number[][] } }
 const { stamp } = Astro.props;
 ---
-<figure class="stamp-wrap" data-example={JSON.stringify(stamp.cells)}>
-  <img src={`/torus-stamps/${stamp.id}/127-color.png`} alt="The 9,492 marked squares of the Diamond lattice identity." width="127" height="127" />
-  <canvas hidden width="1" height="1" tabindex="0" role="img" aria-label="Diamond lattice on a torus. Drag or use arrow keys to turn it."></canvas>
-  <figcaption hidden><button type="button">Unwrap</button><span>Drag to turn</span></figcaption>
-</figure>
-
+<StampPlayer stamp={stamp} />
 <dialog class="stamp-viewer" aria-labelledby="wrap-heading">
   <header>
     <h3 id="wrap-heading"></h3>
     <form method="dialog"><button aria-label="Close 3D view">×</button></form>
   </header>
-  <figure class="stamp-wrap">
-    <canvas width="1" height="1" tabindex="0" role="img"></canvas>
-    <figcaption><button type="button">Unwrap</button><span>Drag to turn</span></figcaption>
-  </figure>
+  <StampPlayer />
 </dialog>
 
 <script>
@@ -27,24 +20,11 @@ const { stamp } = Astro.props;
 </script>
 
 <style>
-  .stamp-wrap { width: 100%; margin: 0; }
-  [data-example] { grid-area: wrap; align-self: center; justify-self: center; max-width: 26rem; }
-  .stamp-wrap canvas, .stamp-wrap img { width: 100%; aspect-ratio: 1; height: auto; vertical-align: top; }
-  canvas:not([hidden]) { display: block; }
-  canvas[data-wrapped] { cursor: grab; touch-action: none; }
-  [data-example] canvas[data-wrapped] { touch-action: pan-y; }
-  @media (max-width: 32rem) { [data-example] { max-width: 20rem; } }
-  canvas[data-wrapped]:active { cursor: grabbing; }
-  figcaption:not([hidden]), header { display: flex; align-items: center; gap: 1rem; }
-  figcaption { justify-content: center; color: var(--faded); font-size: .85rem; }
-  button { font: 600 .875rem/1.1 var(--font-sans); min-height: 2.6rem; color: var(--ink); cursor: pointer; }
-  figcaption button { padding-inline: 1rem; border-radius: .4rem; background: var(--paper-deep); }
-  button:hover { background: var(--highlight); }
-  button:focus-visible, canvas:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .stamp-viewer { width: min(96vw, 49rem, 100dvh - 7.5rem); max-height: 96dvh; margin: auto; border: 0; border-radius: .75rem; background: white; color: var(--ink); padding: .9rem 1rem 1.1rem; }
   .stamp-viewer::backdrop { background: #12142680; }
-  header { justify-content: space-between; margin-left: .35rem; }
+  header { display: flex; align-items: center; gap: 1rem; justify-content: space-between; margin: 0 0 .45rem .35rem; }
   h3 { font: 650 1rem/1.2 var(--font-sans); margin: 0; }
-  header button { width: 2.6rem; border-radius: 50%; font-size: 1.5rem; }
-  @media print { figcaption:not([hidden]) { display: none; } }
+  button { cursor: pointer; width: 2.6rem; height: 2.6rem; border-radius: 50%; font: 600 1.5rem/1 var(--font-sans); }
+  button:hover { background: var(--highlight); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 </style>

@@ -1,6 +1,5 @@
 ---
 import type { ComponentProps } from "astro/types";
-import { hitColors } from "../scripts/stamp-colors";
 import StampTorus from "./StampTorus.astro";
 import StampPairs from "./StampPairs.astro";
 import TorusStampCard from "./TorusStampCard.astro";
@@ -17,22 +16,6 @@ const { stamp } = Astro.props;
 <div class="stamp-sum"><StampPairs /></div>
 <div class="stamp-primer stamp-copy">
   <slot />
-  <div class="stamp-options" hidden>
-    <label>
-      <input type="checkbox" id="stamp-colors" checked autocomplete="off" aria-describedby="hit-key" />
-      Color by hits
-    </label>
-    <span class="hit-key" id="hit-key">
-      <span class="sr-only">Hits in the final press of the original stamp. Even hits cancel.</span>
-      {hitColors.map((color, i) => (
-        <span><i style={{ backgroundColor: color }}></i>{2 * i + 1}{i === hitColors.length - 1 && "+"}</span>
-      ))}
-    </span>
-    <label>
-      <input type="checkbox" id="show-stamp-close-ups" autocomplete="off" aria-label="Show board close-ups" />
-      Close-ups
-    </label>
-  </div>
 </div>
 <div class="stamp-example">
   <TorusStampCard stamp={stamp} primer />
@@ -52,42 +35,6 @@ const { stamp } = Astro.props;
   .stamp-sum { align-self: center; min-width: 0; }
   .stamp-copy :global(p) { margin: 0 0 .8em; }
   .stamp-copy :global(p:last-child) { margin-bottom: 0; }
-  .stamp-options:not([hidden]) {
-    position: fixed;
-    right: max(.75rem, env(safe-area-inset-right));
-    bottom: max(.75rem, env(safe-area-inset-bottom));
-    z-index: 2;
-    display: inline-flex;
-    align-items: center;
-    gap: .85rem;
-    padding: 0 .75rem;
-    border: 1px solid var(--rule);
-    border-radius: .4rem;
-    background: var(--paper);
-    box-shadow: 0 2px 8px rgb(0 0 0 / .1);
-    font: 500 .875rem/1.4 var(--font-sans);
-  }
-  .stamp-options label, .hit-key, .hit-key > span:not(.sr-only) { display: inline-flex; align-items: center; }
-  .stamp-options label { gap: .4rem; min-height: 2.75rem; cursor: pointer; }
-  .hit-key { gap: .6rem; font-size: .8rem; }
-  .hit-key > span:not(.sr-only) { gap: .23rem; }
-  .hit-key i { width: .76rem; height: .76rem; }
-  .stamp-options:not(:has(#stamp-colors:checked)) .hit-key { display: none; }
-  @media (max-width: 32rem) {
-    .stamp-options:not([hidden]) {
-      display: grid;
-      grid-template-columns: auto auto;
-      column-gap: 1rem;
-      row-gap: 0;
-      right: 50%;
-      transform: translateX(50%);
-      width: max-content;
-    }
-    .hit-key { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; padding-bottom: .48rem; }
-  }
-  .stamp-options input { width: 1rem; height: 1rem; accent-color: var(--ink); }
-  .stamp-options input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-  @media print { .stamp-options:not([hidden]) { display: none; } }
   :global(.blog-reader-wide:not([data-stamp-close-ups]) .stamp-card .stamp-close-up),
   :global(.blog-reader-wide:not([data-stamp-close-ups]) .stamp-card .detail-map) { display: none; }
   @container (min-width: 38.25rem) {

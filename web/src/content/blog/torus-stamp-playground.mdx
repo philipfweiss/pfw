@@ -19,34 +19,33 @@ export const initialStamp = stamps.find(stamp => stamp.id === "diamond-lattice")
 
 <TorusStampPrimer stamp={initialStamp}>
   <div slot="lead">
-    <p>How complicated can a group’s identity look? I found this example through <a href="https://mathoverflow.net/questions/518451/which-algebraic-structures-have-surprisingly-complicated-identity-elements">MathOverflow</a>.</p>
-
-    <p>This stamp <TorusStampShape name={initialStamp.name} cells={initialStamp.cells} inline /> has eight marks. Combine it with the <strong>9,492 marks</strong> on the torus and you get the same eight marks back.</p>
+    <p>Start with one mark in the middle of a 127 × 127 board. Press this little stamp <TorusStampShape name={initialStamp.name} cells={initialStamp.cells} inline /> on it. Now you have eight marks. Press the same stamp on each of those eight and keep going.</p>
+    <p>After 127 rounds you get the <strong>9,492 marks</strong> in this picture. One more round and you’re back to the original eight.</p>
   </div>
-  <p slot="edges">Unwrap the torus and you’ll see a 127 × 127 board. Walk off the right edge and you come back on the left. The top and bottom meet too. This board is a <strong>discrete torus</strong>.</p>
+  <p slot="edges">Watch what happens at the edges. A mark that goes off the right comes back on the left. The top and bottom meet too. The animation shows all 127 rounds on this <strong>torus</strong>, then opens it out flat.</p>
 
   <div slot="product">
     <h2 id="stamp-product">How to combine stamps</h2>
-    <p>A <strong>stamp</strong> is a pattern of marked squares. The small circle marks its origin. To combine two stamps, take a fresh board. At each mark of the first stamp, press a copy of the second with its origin on that mark.</p>
+    <p>A <strong>stamp</strong> is a pattern of marked squares. The little circle shows its origin. To combine two stamps, take a fresh board. For every mark in the first stamp, press a copy of the second with its origin lined up on that mark.</p>
 
     <p>Let’s try a row of three marks, with the origin in the middle. Stamp it onto itself. The three copies overlap, hitting the five squares <strong>1, 2, 3, 2, 1</strong> times.</p>
 
-    <p>Hits cancel in pairs. That leaves a mark at each end and one in the middle. The colors tell you which squares got one hit and which got three.</p>
+    <p>Hits cancel in pairs. That leaves a mark at each end and one in the middle. The colors show how many hits each square got before the pairs canceled.</p>
   </div>
 
   <h2 id="stamp-group">The stamp group</h2>
-  <p>Go back to the eight marks of our little stamp. Call that round 1. To get the next round, press the original stamp at every mark in the current round. Each color records the number of hits in that last step. Only odd totals leave marks.</p>
+  <p>I came across these stamps while thinking about <a href="https://mathoverflow.net/questions/518451/which-algebraic-structures-have-surprisingly-complicated-identity-elements">a question on MathOverflow</a>. How complicated can the identity of a group look?</p>
 
-  <p>Combining two rounds adds their round numbers. Combine round 12 with round 37 and you get round 49.</p>
+  <p>Call the eight marks of our little stamp round 1. Combine any two rounds and their numbers add. Stamping round 12 onto round 37 gives you round 49.</p>
 
-  <p>At round 128 we get our eight marks back. The rounds repeat, so round 127 acts as the <strong>identity</strong> in this <a href="https://en.wikipedia.org/wiki/Cyclic_group">cyclic group</a>. Combine it with any round in the cycle and that round stays the same.</p>
+  <p>Try adding 1 to round 127. You’ll see the 9,492 marks turn back into eight. Round 128 repeats round 1, round 129 repeats round 2, and so on.</p>
 
-  <p>Try adding 1 to round 127. Watch those 9,492 marks turn back into eight.</p>
+  <p>So adding 127 to any round in the cycle gives you that same round back. The pattern with 9,492 marks is the <strong>identity</strong> of this <a href="https://en.wikipedia.org/wiki/Cyclic_group">cyclic group</a>.</p>
 
   <details>
     <summary>Why does round 128 repeat round 1?</summary>
     <p>Stamp a pattern onto itself. Pick two different marks. Putting the first on the second hits the same square as putting the second on the first. Those two hits cancel.</p>
-    <p>That leaves each mark paired with itself, which doubles both its coordinates. Seven doublings take us through rounds 2, 4, 8, 16, 32, 64 and 128. Each coordinate is now 128 times its starting value. On a board 127 squares across, moving 128 steps lands you one step away.</p>
+    <p>That leaves each mark paired with itself, which doubles both its coordinates. Seven doublings take us through rounds 2, 4, 8, 16, 32, 64 and 128. Each coordinate is now 128 times its starting value. On this board, 127 steps take you all the way around. Multiplying a coordinate by 128 therefore lands you back where you started.</p>
     <p>The same argument works on any odd side length. Doubling permutes the coordinates, so after enough doublings every coordinate returns to its starting point.</p>
   </details>
   <details>

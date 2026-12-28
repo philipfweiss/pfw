@@ -96,29 +96,47 @@ export function roundHits({ cells, size, round }: Pick<RoundRequest, "cells" | "
   forEachMark(previous, index => { marks[index] = 1; });
 
   const hits = new Uint8Array(marks.length);
-  const input = new DataView(marks.buffer);
-  const output = new DataView(hits.buffer);
-  // The 11 by 11 editor permits at most 121 hits per cell, so we can add
-  // four adjacent bytes at once without carrying into a neighboring square.
-  function addRun(source: number, target: number, length: number) {
-    let i = 0;
-    for (; i + 4 <= length; i += 4) {
-      output.setUint32(target + i, output.getUint32(target + i, true) + input.getUint32(source + i, true), true);
-    }
-    for (; i < length; i++) hits[target + i] += marks[source + i];
-  }
+  addStampHits(cells, marks, previous, hits);
+  return hits;
+}
+
+// Add one press into a zeroed hit buffer. Rows can be the original packed
+// board or the nonempty-row flags collected while painting a playback frame.
+export function addStampHits(cells: number[][], marks: Uint8Array, rows: bigint[] | Uint8Array, hits: Uint8Array) {
+  const size = rows.length;
+  const input = new DataView(marks.buffer, marks.byteOffset, marks.byteLength);
+  const output = new DataView(hits.buffer, hits.byteOffset, hits.byteLength);
 
   for (const [dx, dy] of cells) {
     const shift = (dx % size + size) % size;
     const split = size - shift;
     const down = (dy % size + size) % size;
     for (let y = 0; y < size; y++) {
-      if (previous[y] === 0n) continue;
+      if (!rows[y]) continue;
       const source = y * size;
       const target = ((y + down) % size) * size;
-      addRun(source, target + shift, split);
-      addRun(source + split, target, shift);
+      addRun(input, output, source, target + shift, split);
+      addRun(input, output, source + split, target, shift);
     }
   }
-  return hits;
+}
+
+function addRun(input: DataView, output: DataView, source: number, target: number, length: number) {
+  // The 11 by 11 editor permits at most 121 hits per cell, so we can add
+  // four adjacent bytes at once without carrying into a neighboring square.
+  function word(i: number) {
+    output.setUint32(target + i, output.getUint32(target + i, true) + input.getUint32(source + i, true), true);
+  }
+  // Process four words per iteration on the long side of each wrapped row.
+  let i = 0;
+  for (; i + 16 <= length; i += 16) {
+    word(i);
+    word(i + 4);
+    word(i + 8);
+    word(i + 12);
+  }
+  for (; i + 4 <= length; i += 4) word(i);
+  for (; i < length; i++) {
+    output.setUint8(target + i, output.getUint8(target + i) + input.getUint8(source + i));
+  }
 }

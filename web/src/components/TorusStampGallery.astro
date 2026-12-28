@@ -1,9 +1,26 @@
 ---
+import { hitColors } from "../scripts/stamp-colors";
 import stamps from "../data/torus-stamps.json";
 import CustomTorusStamp from "./CustomTorusStamp.astro";
 import TorusStampCard from "./TorusStampCard.astro";
 ---
 
+<div class="stamp-options" hidden>
+  <label>
+    <input type="checkbox" id="stamp-colors" checked autocomplete="off" aria-describedby="hit-key" />
+    Color by hits
+  </label>
+  <span class="hit-key" id="hit-key">
+    <span class="sr-only">Hits in the final press of the original stamp. Even hits cancel.</span>
+    {hitColors.map((color, i) => (
+      <span><i style={{ backgroundColor: color }}></i>{2 * i + 1}{i === hitColors.length - 1 && "+"}</span>
+    ))}
+  </span>
+  <label>
+    <input type="checkbox" id="show-stamp-close-ups" autocomplete="off" aria-label="Show board close-ups" />
+    Close-ups
+  </label>
+</div>
 <CustomTorusStamp />
 <div class="stamp-gallery" id="stamp-gallery" role="region" aria-label="Stamp gallery">
   <div class="stamp-grid">
@@ -12,6 +29,39 @@ import TorusStampCard from "./TorusStampCard.astro";
 </div>
 
 <style>
+  .stamp-options:not([hidden]) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    width: fit-content;
+    margin: 0 auto 1rem;
+    align-items: center;
+    gap: .85rem;
+    padding: 0 .75rem;
+    border-radius: .4rem;
+    background: var(--paper);
+    font: 500 .875rem/1.4 var(--font-sans);
+  }
+  :global(.stamp-collection #make-a-stamp), :global(.stamp-collection #stamp-gallery) { scroll-margin-top: 5.5rem; }
+  .stamp-options label, .hit-key, .hit-key > span:not(.sr-only) { display: inline-flex; align-items: center; }
+  .stamp-options label { gap: .4rem; min-height: 2.75rem; cursor: pointer; }
+  .hit-key { gap: .6rem; font-size: .8rem; }
+  .hit-key > span:not(.sr-only) { gap: .23rem; }
+  .hit-key i { width: .76rem; height: .76rem; }
+  .stamp-options:not(:has(#stamp-colors:checked)) .hit-key { display: none; }
+  @media (max-width: 32rem) {
+    .stamp-options:not([hidden]) {
+      display: grid;
+      grid-template-columns: auto auto;
+      column-gap: 1rem;
+      row-gap: 0;
+    }
+    .hit-key { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; padding-bottom: .48rem; }
+  }
+  .stamp-options input { width: 1rem; height: 1rem; accent-color: var(--ink); }
+  .stamp-options input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  @media print { .stamp-options:not([hidden]) { display: none; } }
   .stamp-gallery { container-type: inline-size; }
   .stamp-grid {
     display: grid;

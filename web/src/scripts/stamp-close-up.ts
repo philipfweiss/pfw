@@ -12,10 +12,7 @@ if (toggle) {
   toggle.addEventListener('change', () => {
     reader.toggleAttribute('data-stamp-close-ups', toggle.checked);
   });
-  // Keep the viewport control outside the article's query container.
-  const option = toggle.closest<HTMLElement>('.stamp-options')!;
-  reader.insertBefore(option, reader.querySelector('main'));
-  option.hidden = false;
+  toggle.closest<HTMLElement>('.stamp-options')!.hidden = false;
 }
 
 export function setUpCloseUp(card: HTMLElement) {

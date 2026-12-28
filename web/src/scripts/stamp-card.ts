@@ -14,7 +14,7 @@ let worker: Worker | undefined;
 let nextId = 0;
 async function calculate(cells: number[][], size: number, round: number, color: boolean, signal: AbortSignal): Promise<Board> {
   const request: DisplayRequest = { id: ++nextId, cells, size, round, color };
-  signal.throwIfAborted();
+  if (signal.aborted) throw signal.reason;
   let abort: (() => void) | undefined;
   let unreadable: (() => void) | undefined;
   try {
@@ -35,7 +35,7 @@ async function calculate(cells: number[][], size: number, round: number, color: 
   } catch {
     worker?.terminate();
     worker = undefined;
-    signal.throwIfAborted();
+    if (signal.aborted) throw signal.reason;
     return renderDisplayRound(request);
   } finally {
     if (abort) signal.removeEventListener("abort", abort);
@@ -73,6 +73,7 @@ export function setUpStampCard(card: HTMLElement) {
   const destination = action.querySelector<HTMLElement>("[data-destination]")!;
   const navigation = card.querySelector<HTMLElement>("[data-board-nav]")!;
   const boardSize = card.querySelector("fieldset");
+  const preview = card.querySelector<HTMLImageElement>('[data-side="127"] img');
   const canvas = card.querySelector<HTMLCanvasElement>(".round-board canvas")!;
   const closeUp = setUpCloseUp(card);
   const caption = card.querySelector<HTMLElement>(".round-board figcaption")!;
@@ -84,7 +85,6 @@ export function setUpStampCard(card: HTMLElement) {
   const updateHelpSize = setUpIdentityHelp(controls, size);
   let round = size;
   let controller: AbortController | undefined;
-  let pendingImage: HTMLImageElement | undefined;
 
   const view = card.querySelector<HTMLButtonElement>("[data-view-stamp]")!;
   view.hidden = false;
@@ -103,23 +103,6 @@ export function setUpStampCard(card: HTMLElement) {
     card.toggleAttribute("data-at-identity", shown);
     updateIdentityActions();
   }
-
-  function showIdentity() {
-    setIdentityShown(true);
-    delete card.dataset.drawn;
-    const image = card.querySelector<HTMLImageElement>(`[data-side="${size}"] img`)!;
-    if (image.complete && image.naturalWidth) closeUp.showImage(image, size);
-    else {
-      pendingImage = image;
-      closeUp.clear();
-    }
-  }
-  card.addEventListener("load", event => {
-    if (pendingImage && event.target === pendingImage) {
-      closeUp.showImage(pendingImage, size);
-      pendingImage = undefined;
-    }
-  }, true);
 
   function updateDestination(completedEquation = "") {
     updateIdentityActions();
@@ -143,12 +126,6 @@ export function setUpStampCard(card: HTMLElement) {
   function showBoard(board: Board, keepCloseUp = false) {
     setIdentityShown(round === size);
     if (!keepCloseUp) closeUp.showStill(new Uint8ClampedArray(board.rgba), size);
-    if (round === size && !custom) {
-      delete card.dataset.drawn;
-      canvas.width = canvas.height = 1;
-      caption.textContent = "";
-      return;
-    }
     canvas.width = canvas.height = size;
     const pixels = new ImageData(new Uint8ClampedArray(board.rgba), size, size);
     canvas.getContext("2d")!.putImageData(pixels, 0, 0);
@@ -159,22 +136,30 @@ export function setUpStampCard(card: HTMLElement) {
 
   function selectRound(nextRound: number, product?: { a: number; b: number }, recolor = false) {
     controller?.abort();
-    pendingImage = undefined;
     waiting.delete(card);
+    card.dataset.interactive = "";
     round = nextRound;
     const color = colorOption.checked;
-    setIdentityShown(false);
-    if (!recolor) updateControls();
+    if (!recolor) {
+      setIdentityShown(false);
+      updateControls();
+    }
     status.textContent = "";
     if (custom && !cells.length) { closeUp.clear(); return; }
-    if (round === size && !product && !custom) {
-      showIdentity();
+    // Only reuse a decoded preview. All other rounds, sizes and inks render
+    // locally, keeping the last board visible until its replacement is ready.
+    if (!product && color && round === size && size === 127 && preview?.complete && preview.naturalWidth) {
+      setIdentityShown(true);
+      closeUp.showImage(preview, size);
+      delete card.dataset.drawn;
+      canvas.width = canvas.height = 1;
+      caption.textContent = "";
       return;
     }
 
     controller = new AbortController();
     const { signal } = controller;
-    status.textContent = product ? `Combining rounds ${product.a} and ${product.b}` : `Drawing round ${round}`;
+    if (!recolor) status.textContent = product ? `Combining rounds ${product.a} and ${product.b}` : `Drawing round ${round}`;
 
     const finish = (board: Board, keepCloseUp = false) => {
       if (signal.aborted) return;
@@ -208,8 +193,11 @@ export function setUpStampCard(card: HTMLElement) {
       }
       status.textContent = `Could not draw round ${round}. Showing the identity.`;
       round = size;
+      delete card.dataset.interactive;
+      delete card.dataset.drawn;
+      closeUp.clear();
+      setIdentityShown(true);
       updateControls();
-      showIdentity();
     };
 
     waiting.set(card, async () => {
@@ -239,10 +227,6 @@ export function setUpStampCard(card: HTMLElement) {
   }
 
   colorOption.addEventListener("change", () => {
-    for (const image of card.querySelectorAll<HTMLImageElement>("img[data-mono]")) {
-      const mono = image.dataset.mono!;
-      image.src = colorOption.checked ? mono.replace(".png", "-color.png") : mono;
-    }
     if (cells.length) selectRound(round, undefined, true);
   });
 
@@ -287,10 +271,10 @@ export function setUpStampCard(card: HTMLElement) {
   multiplier.addEventListener("input", () => updateDestination());
 
   updateBounds();
-  updateControls();
+  if (custom) updateControls();
+  else selectRound(size);
   navigation.hidden = false;
   controls.hidden = false;
-  if (!custom) showIdentity();
   return (editedCells: number[][]) => {
     cells = editedCells;
     if (!cells.length) {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sheet } from "../src/scripts/stamp-surface.ts";
+import { sheet, span } from "../src/scripts/stamp-surface.ts";
 
 test("the open sheet keeps the stamp upright and both torus seams close", () => {
   const flat = sheet(0, 0, 0);
@@ -15,6 +15,22 @@ test("the open sheet keeps the stamp upright and both torus seams close", () => 
       meet(tube(t, 0), tube(t, 1));
       meet(ring(t, 0), ring(t, 1));
       meet(ring(0, t), ring(1, t));
+    }
+  }
+});
+
+test("the rim stays inside the frame through the whole unfurl", () => {
+  for (let frame = 0; frame <= 120; frame++) {
+    const wrap = 1 - frame / 120;
+    const p = sheet(wrap, 0, -.9);
+    const half = span(wrap) / 2 + 1e-9;
+    for (let row = 0; row <= 48; row++) {
+      for (let col = 0; col <= 96; col++) {
+        const [x,y] = p(col / 96, row / 48);
+        if (Math.abs(x) > half || Math.abs(y) > half) {
+          assert.fail('Clipped point at frame ' + frame + ': ' + [x,y,half]);
+        }
+      }
     }
   }
 });

@@ -1,6 +1,9 @@
 ---
+import { stampPreview } from "../lib/stamp-preview";
+import stamps from "../data/torus-stamps.json";
 import TorusStampCard from "./TorusStampCard.astro";
 
+const placeholder = await stampPreview(stamps.find(item => item.id === "diamond-lattice")!);
 const side = 11;
 const radius = Math.floor(side / 2);
 const cells = Array.from({ length: side * side }, (_, i) => [i % side - radius, Math.floor(i / side) - radius]);
@@ -28,7 +31,7 @@ const stamp = { name: "Your stamp", id: "custom-torus-stamp", cells: [] };
         </div>
         <button class="reset-stamp" type="button" disabled>Reset stamp</button>
       </div>
-      <div id="custom-stamp-result" class="custom-result" inert>
+      <div id="custom-stamp-result" class="custom-result" style={`--preview: url("${placeholder}")`} inert>
         <TorusStampCard stamp={stamp} custom />
       </div>
     </div>
@@ -168,10 +171,10 @@ const stamp = { name: "Your stamp", id: "custom-torus-stamp", cells: [] };
     box-shadow: 0 0 0 1px white;
   }
   summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-  .custom-result[inert] { filter: blur(2px); opacity: .45; }
-  .custom-result[inert] :global(.round-board canvas) {
-    background: white url("/torus-stamps/diamond-lattice/127.png") center / cover no-repeat;
-  }
+  /* Keep the drawing grid still as the first mark reveals the result. */
+  .custom-result[inert] { filter: blur(2px); opacity: .4; }
+  .custom-result[inert] :global(.round-board canvas) { background: white var(--preview) center / cover no-repeat; }
+  @container (max-width: 38.249rem) { .custom-result[inert] { display: none; } }
   .custom-result :global([data-product-result]),
   .custom-result :global(.round-controls [data-product-result]:empty) {
     display: block;
