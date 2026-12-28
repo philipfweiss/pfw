@@ -1,0 +1,32 @@
+---
+import { palettes } from "../scripts/sandpile";
+const { gallery = false, initial } = Astro.props;
+---
+<div class="figure-home">
+  <figure class="pile-figure">
+    <div class="board">
+      <canvas class="sand-board" width="1020" height="1020" tabindex="0" role="img"
+        aria-label={gallery ? "Sandpile" : "Sandpile zero on a 255 by 255 board"}
+        aria-describedby={gallery ? "gallery-keys" : "zero-keys"} data-initial={initial}>
+      </canvas>
+      <span class="cell-tip" hidden></span>
+    </div>
+    <figcaption>
+      <div class="legend">
+        <span class="key-label">Grains</span>
+        {palettes.Ceramic.map((c, i) => <span class="key" hidden={i === 4}><i style={`background:${c}`}></i>{i === 4 ? "4+" : i}</span>)}
+      </div>
+      <div class="figure-actions">
+        <button type="button" class="icon save" aria-label="Save PNG" title="Save PNG">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        </button>
+        {!gallery && <button type="button" class="icon enlarge" aria-label="Enlarge board" title="Enlarge board">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+        </button>}
+      </div>
+    </figcaption>
+    <span id={gallery ? "gallery-keys" : "zero-keys"} class="sr-only">Move with the arrow keys to read a square.</span>
+    <span class="sr-only reading" role="status"></span>
+  </figure>
+  {!gallery && <dialog aria-label="Enlarged sandpile"></dialog>}
+</div>

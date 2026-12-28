@@ -1,0 +1,45 @@
+---
+import SandpileTimeline from "./SandpileTimeline.astro";
+import SandpileFigure from "./SandpileFigure.astro";
+import { collection, side } from "../scripts/sandpile-collection";
+import previews from "../data/sandpile-gallery.txt?raw";
+
+const settled = previews.trim().split("\n");
+---
+<section id="playground" class="sand-explorer" aria-labelledby="gallery-title">
+  <h2 id="gallery-title">Sandpile gallery</h2>
+  <p class="gallery-intro">On each of these 80 boards, I put <strong>four grains on every square</strong> and let the sand settle. The first picture shows a torus with eight holes, cut open and laid flat. Hover or tap to see each board in 3D. Gold marks where grains can escape.</p>
+  <div class="recipes">
+    {collection.map(({ name, caption }, i) =>
+      <button type="button" data-recipe={i} aria-label={name} aria-description={caption} aria-haspopup="dialog">
+        <canvas width={side} height={side} aria-hidden="true" data-initial={settled[i]}></canvas>
+      </button>)}
+  </div>
+  <div id="surface-preview" hidden aria-hidden="true">
+    <canvas class="surface" width="576" height="424"></canvas>
+    <strong></strong>
+    <p></p>
+  </div>
+
+  <dialog id="pile-viewer" aria-labelledby="preset-name" aria-describedby="recipe-caption">
+    <div class="viewer-header">
+      <button id="previous-pile" class="icon" aria-label="Previous sandpile"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></button>
+      <h3 id="preset-name" aria-live="polite"></h3>
+      <button id="next-pile" class="icon" aria-label="Next sandpile"><svg viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></svg></button>
+      <button id="close-pile" class="icon" aria-label="Close" autofocus><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    </div>
+    <p id="recipe-caption"></p>
+    <canvas class="surface" width="960" height="960" tabindex="0" role="img" aria-description="Drag or use the arrow keys to rotate the surface." hidden></canvas>
+    <SandpileFigure gallery />
+    <div class="playback">
+      <SandpileTimeline name="sandpile" hidden />
+      <button id="surface-toggle" type="button">View in 3D</button>
+      <button id="replay-pile" class="primary" type="button">Watch it settle</button>
+    </div>
+    <div class="feedback" role="status"></div>
+  </dialog>
+</section>
+<script>
+  import { setUpSandpiles } from "../scripts/sandpile-explorers";
+  setUpSandpiles();
+</script>

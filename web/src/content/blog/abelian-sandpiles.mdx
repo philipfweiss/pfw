@@ -1,0 +1,98 @@
+---
+title: Abelian Sandpiles
+date: 2026-12-28
+wide: true
+draft: true
+sections:
+  - { id: adding-sandpiles, title: Adding sandpiles }
+  - { id: subtracting-sandpiles, title: Subtracting sandpiles }
+  - { id: the-sandpile-group, title: The sandpile group }
+  - { id: gallery-title, title: Sandpile gallery }
+---
+
+import order255 from "../../data/sandpile-order-255.txt?raw";
+import SandpileAvalanche from "../../components/SandpileAvalanche.astro";
+import SandpileAddition from "../../components/SandpileAddition.astro";
+import SandpileSubtraction from "../../components/SandpileSubtraction.astro";
+import SandpileEquation from "../../components/SandpileEquation.astro";
+import { goal, known, recurrent } from "../../scripts/sandpile-subtraction";
+import SandpileZero from "../../components/SandpileZero.astro";
+import SandpileGallery from "../../components/SandpileGallery.astro";
+
+<div class="pile-lead">
+  <p>In this post, I’d like to show you all one of my favorite mathematical treasures. It’s called the <strong>abelian sandpile group</strong>.</p>
+
+  <p>We’ll start with <strong>100,000 grains of sand</strong> stacked on the middle square of a 255 × 255 grid. The stack goes right off the screen.</p>
+
+  <p>A square with four or more grains is <strong>unstable</strong>. It can <strong>topple</strong> by sending one grain to each of its four neighbors. Grains that go over the edge are lost.</p>
+</div>
+
+<SandpileAvalanche />
+
+<div class="pile-outcome">
+  <p>After four topplings in the middle, each of the neighbors can topple too. We keep going until the pile is <strong>stable</strong>, with at most three grains on any square.</p>
+</div>
+
+<div class="pile-sum">
+  <h2 id="adding-sandpiles">Adding sandpiles</h2>
+
+  <p>On a square grid, a sandpile is just a matrix of nonnegative integers. Each entry tells you how many grains are on the corresponding square.</p>
+
+  <p>To add two sandpiles, add their matrices and let the result settle.</p>
+
+  <p>Here we have two piles of 18 grains each. Look at the middle entry. We get 2 + 2 = 4, so the middle square topples first.</p>
+
+  <p>After 19 topplings, four grains have fallen off the board. The sum has 32 grains.</p>
+</div>
+
+<SandpileAddition />
+
+<div class="pile-question">
+  <h2 id="subtracting-sandpiles">Subtracting sandpiles</h2>
+
+  <p>Suppose I give you the sum and one of the piles. Can you figure out what I added?</p>
+</div>
+
+<SandpileSubtraction />
+
+<div class="pile-recurrence">
+  <p>One grain in the bottom right gives us threes everywhere. The nine-grain pile works too. It gives us five grains on each square. Each square topples once, sending out four grains and getting two back. That leaves three again.</p>
+
+  <p>Now start with threes everywhere. Can we ever get back to the one-grain pile? We’d have to topple at least once, and the last square to topple would leave a grain on each of its two neighbors.</p>
+
+  <p>We can get to the nine-grain pile from <em>any</em> settled pile. Fill the bottom right to five grains and the other squares to four, then topple each square once.</p>
+
+  <p>A settled pile you can reach from any starting pile by adding grains and letting them settle is called <strong>recurrent</strong>.</p>
+</div>
+
+<SandpileZero>
+  <h2 id="the-sandpile-group">The sandpile group</h2>
+
+  <p>The recurrent piles on a fixed board form an <strong>abelian group</strong> under sandpile addition. If the sum and the pile I gave you are both recurrent, there’s exactly one recurrent answer.</p>
+
+  <SandpileEquation terms={[goal, "-", known, "=", recurrent]} />
+
+  <p>Look at the two answers again. The nine-grain pile has exactly two more grains on every square. Those eight extra grains, arranged in twos, are the group’s <strong>zero</strong> on this 2 × 2 board.</p>
+
+  <p>Adding zero to any <em>recurrent</em> pile leaves it unchanged. Adding it to the one-grain pile gives us the nine-grain pile.</p>
+
+  <p>It takes 149,688 grains to make zero on our 255 × 255 board. Try adding it to itself.</p>
+
+  <details>
+    <summary>How do you find zero?</summary>
+    <p>On the <button type="button" id="tiny-board">2 × 2 board</button>, fill each square to four grains and topple each square once. You get two grains everywhere. You can do this starting with any settled pile, so the pile of twos is recurrent.</p>
+    <p>We’ve also just seen that adding the pile of twos to itself gives us the same pile back. In a group, the only solution to <var>A</var> + <var>A</var> = <var>A</var> is <var>A</var> = 0.</p>
+    <p>Here’s how I computed the picture. Fill two boards with six grains per square. Settle the first to get <var>A</var>. Subtract <var>A</var> square by square from the untouched board, then settle what’s left to get <var>B</var>.</p>
+    <p>Both boards had at least three grains per square just before settling. You could have filled either one up to that point by adding grains to any settled pile. So <var>A</var> and <var>B</var> are recurrent.</p>
+    <p>Adding <var>A</var> back before the second settling restores the sixes. So <var>A</var> + <var>B</var> = <var>A</var>. Cancel <var>A</var> and you get <var>B</var> = 0.</p>
+  </details>
+
+  <details>
+    <summary>How many piles are in the group?</summary>
+    <p>On a 2 × 2 board, 192 of the 256 settled piles are recurrent. The 255 × 255 group has about 4.0992 × 10<sup>32996</sup> elements. The exact number has <a href={"data:text/plain;charset=utf-8," + order255.trim()} download="sandpile-group-order-255.txt">32,997 digits</a>.</p>
+    <p>To count them, join neighboring squares by edges. Add one vertex, the <strong>sink</strong>, to catch the grains that fall off the board. Each missing neighbor gives an edge to the sink, so a corner has two. The number of recurrent piles equals the <a href="https://people.reed.edu/~davidp/homepage/publications/primer.pdf#page=5">number of spanning trees</a> of this graph, or equivalently the determinant of its reduced Laplacian.</p>
+    <p>You can play on any finite connected undirected multigraph. Pick a sink. Each other vertex topples when it has enough grains to send one along each incident edge. Parallel edges count separately. Directed graphs work too if every vertex can reach the sink and grains follow outgoing edges.</p>
+  </details>
+</SandpileZero>
+
+<SandpileGallery />

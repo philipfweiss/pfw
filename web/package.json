@@ -22,5 +22,8 @@
   },
   "overrides": {
     "vite": "^7.3.5"
+  },
+  "devDependencies": {
+    "katex": "^0.19.4"
   }
 }

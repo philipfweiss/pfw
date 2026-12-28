@@ -1,0 +1,29 @@
+---
+import SandpileEquation from "./SandpileEquation.astro";
+import SandpileTimeline from "./SandpileTimeline.astro";
+import { combinedPile, splitPiles, recordAvalanche } from "../scripts/sandpile-avalanche";
+import { Sandpile, SquareGrid } from "../scripts/sandpile-graph";
+
+const sum = combinedPile();
+const waves = recordAvalanche(new Sandpile(new SquareGrid(5, new Uint8Array(25).fill(1)), sum));
+const states = [...splitPiles(), sum, ...waves.map(w => w.after)];
+---
+<figure class="sand-explorer addition" aria-label="Adding two sandpiles on a five by five board">
+  <div class="sum-view">
+    <canvas id="addition-board" width="1200" height="840" tabindex="0" role="img"
+      aria-label="Two piles of 18 grains combine. The center square topples first. After 19 topplings, 32 grains remain."
+      title="Drag or use the arrow keys to rotate" aria-describedby="turn-board"></canvas>
+  </div>
+  <div class="matrices">
+    {states.map((cells, i) => <div class="matrix" data-heights={cells.join("")} hidden={i >= 2}>
+      <SandpileEquation terms={[cells]} />
+    </div>)}
+    <span class="plus">+</span>
+  </div>
+  <span class="sr-only" id="turn-board">Drag or use the left and right arrow keys to rotate the boards.</span>
+  <SandpileTimeline name="addition" />
+</figure>
+<script>
+  import { playAddition } from "../scripts/sandpile-demo";
+  playAddition(document.querySelector<HTMLElement>(".addition")!);
+</script>

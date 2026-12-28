@@ -1,0 +1,15 @@
+---
+import katex from "katex";
+
+interface Props {
+  terms: (Uint32Array | "+" | "-" | "=" | "?")[];
+}
+function matrix(cells: Uint32Array) {
+  const n = Math.sqrt(cells.length);
+  const rows = Array.from({ length: n }, (_, i) => cells.slice(n * i, n * (i+1)).join(" & "));
+  return "\\begin{bmatrix}" + rows.join(" \\\\ ") + "\\end{bmatrix}";
+}
+const tex = Astro.props.terms.map(term => typeof term === "string" ? term : matrix(term)).join(" ");
+const math = katex.renderToString(tex, { output: "mathml", displayMode: true });
+---
+<span class="pile-equation" set:html={math} />

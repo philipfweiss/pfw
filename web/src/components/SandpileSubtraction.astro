@@ -1,0 +1,39 @@
+---
+import SandpileEquation from "./SandpileEquation.astro";
+import { known, goal, single, recurrent } from "../scripts/sandpile-subtraction";
+import { slots } from "../scripts/sandpile-avalanche";
+---
+<figure class="difference" aria-label="Two possible missing piles">
+  <SandpileEquation terms={[known, "+", "?", "=", goal]} />
+  <div class="answers">
+    {[single, recurrent].map((cells, j) => {
+      const balls = Array.from(cells, (h, i) => slots(i, h, 2)).flat().sort((a,b) => a.y - b.y);
+      return <div>
+        <svg viewBox="0 0 160 146" aria-hidden="true">
+          <defs>
+            <linearGradient id={`tile-${j}`} x1="0" y1="0" x2=".9" y2="1">
+              <stop stop-color="#fdfdfb"/><stop offset="1" stop-color="#e3e4de"/>
+            </linearGradient>
+            <radialGradient id={`grain-${j}`} cx=".32" cy=".2" r=".83">
+              <stop stop-color="#fffae0"/><stop offset=".16" stop-color="#ffd16e"/>
+              <stop offset=".58" stop-color="#ce791c"/><stop offset=".91" stop-color="#793f0e"/>
+              <stop offset="1" stop-color="#ba7738"/>
+            </radialGradient>
+            <radialGradient id={`shadow-${j}`}>
+              <stop stop-color="#482816" stop-opacity=".62"/><stop offset="1" stop-color="#482816" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g transform="translate(10 14) scale(1 .82)">
+            <rect width="140" height="145" rx="4" fill="#747873"/>
+            <rect width="140" height="140" rx="4" fill="#a7aba6"/>
+            {Array.from(cells, (_, i) =>
+              <rect x={i%2*70+1} y={Math.floor(i/2)*70+1} width="68" height="68" rx="2.5" fill={`url(#tile-${j})`} />)}
+          </g>
+          {balls.map(({x,y}) => <ellipse cx={84+x*70} cy={74+y*57.4} rx="19" ry="14" fill={`url(#shadow-${j})`} />)}
+          {balls.map(({x,y}) => <circle cx={80+x*70} cy={64+y*57.4} r="12.45" fill={`url(#grain-${j})`} />)}
+        </svg>
+        <SandpileEquation terms={[cells]} />
+      </div>
+    })}
+  </div>
+</figure>

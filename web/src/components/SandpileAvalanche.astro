@@ -1,0 +1,19 @@
+---
+import SandpileTimeline from "./SandpileTimeline.astro";
+import { palettes } from "../scripts/sandpile";
+---
+<figure class="sand-explorer avalanche" aria-label="100,000 grains on a square grid">
+  <canvas id="avalanche-board" width="1020" height="1020" role="img"
+    aria-label="A stack of 100,000 grains starts at the center of a 255 by 255 grid. The grains spread into a nearly circular pile that stops short of all four edges."></canvas>
+  <figcaption>
+    <div class="legend">
+      <span class="key-label">Grains</span>
+      {palettes.Ceramic.map((c, i) => <span class="key"><i style={`background:${c}`}></i>{i === 4 ? "4+" : i}</span>)}
+    </div>
+  </figcaption>
+  <SandpileTimeline name="avalanche" />
+</figure>
+<script>
+  import { playPour } from "../scripts/sandpile-demo";
+  playPour(document.querySelector<HTMLElement>(".avalanche")!);
+</script>

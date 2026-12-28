@@ -1,0 +1,31 @@
+---
+import SandpileTimeline from "./SandpileTimeline.astro";
+import SandpileFigure from "./SandpileFigure.astro";
+import { shapes } from "../scripts/sandpile";
+import { zeroPreview } from "../scripts/sandpile-previews";
+import "../styles/sandpile.css";
+---
+<div class="pile-intro"><slot /></div>
+<section id="sandpile-zero" class="sand-explorer" aria-label="Sandpile zero explorer">
+  <SandpileFigure initial={zeroPreview()}/>
+  <div class="zero-tools">
+    <button class="primary" id="double-zero">Add zero to itself</button>
+    <button id="edit-zero" aria-expanded="false" aria-controls="zero-settings">Change board</button>
+  </div>
+  <SandpileTimeline name="zero addition" hidden />
+  <div class="feedback" role="status"></div>
+  <div id="zero-settings" hidden>
+    <div class="control-line">
+      <label>Shape
+        <select id="zero-shape">{Object.entries(shapes).map(([key, label]) => <option value={key}>{label}</option>)}</select>
+      </label>
+      <input type="range" id="zero-range" min="2" max="255" value="255" aria-label="Zero board size" />
+      <input type="number" id="zero-size" aria-label="Zero side length" min="2" max="255" value="255" inputmode="numeric" />
+      <button id="tour" class="icon" title="Play board sizes" aria-label="Play board sizes">
+        <svg viewBox="0 0 24 24"><path d="M6 4 20 12 6 20Z" fill="currentColor" /></svg>
+      </button>
+    </div>
+    <div class="stats"><span id="zero-mass"></span><span class="order"></span></div>
+  </div>
+  <noscript>Enable JavaScript to explore sandpile zeros.</noscript>
+</section>
