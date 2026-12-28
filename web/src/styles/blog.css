@@ -1,9 +1,7 @@
-/* Follow the homepage portrait panel as the light changes. */
-:root:has(.blog-reader) { --paper: var(--sheet); }
-
 .blog-reader {
+  --paper: #fff;
   min-height: 100svh;
-  background: var(--paper) var(--grain, none);
+  background: var(--paper);
   font-family: var(--font-serif);
 }
 
@@ -32,6 +30,8 @@
 .blog-skip:focus { transform: none; }
 
 .blog-rail {
+  /* Match the homepage portrait panel as the light changes. */
+  --paper: var(--sheet);
   position: relative;
   display: flex;
   align-items: baseline;
