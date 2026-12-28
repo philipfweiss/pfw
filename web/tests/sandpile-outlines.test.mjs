@@ -15,8 +15,8 @@ test("the opening four boards match the explorer, then lose only the center site
   }
 });
 
-test("all 60 outlines have unique names and distinct binary masks", () => {
-  assert.equal(outlines.length, 60);
+test("all 84 outlines have unique names and distinct binary masks", () => {
+  assert.equal(outlines.length, 84);
   const names = new Set(), boards = new Set();
   for (const outline of outlines) {
     const mask = outline.mask(n);

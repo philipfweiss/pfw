@@ -1,16 +1,20 @@
 ---
+import { stampPreview } from "../lib/stamp-preview";
+import stamps from "../data/torus-stamps.json";
 import TorusStampCard from "./TorusStampCard.astro";
 
+const placeholder = await stampPreview(stamps.find(item => item.id === "diamond-lattice")!);
 const side = 11;
 const radius = Math.floor(side / 2);
 const cells = Array.from({ length: side * side }, (_, i) => [i % side - radius, Math.floor(i / side) - radius]);
 const stamp = { name: "Your stamp", id: "custom-torus-stamp", cells: [] };
 ---
 
-<details class="custom-stamp" id="make-a-stamp" open>
+<details class="custom-stamp" id="make-a-stamp">
   <summary>Make a stamp</summary>
   <noscript><p>Enable JavaScript to draw a stamp.</p></noscript>
   <div class="editor" hidden>
+    <slot />
     <div class="editor-layout">
       <div class="drawing">
         <p class="drawing-instruction">Select squares to draw your stamp.</p>
@@ -28,7 +32,7 @@ const stamp = { name: "Your stamp", id: "custom-torus-stamp", cells: [] };
         </div>
         <button class="reset-stamp" type="button" disabled>Reset stamp</button>
       </div>
-      <div id="custom-stamp-result" class="custom-result" inert>
+      <div id="custom-stamp-result" class="custom-result" style={`--preview: url("${placeholder}")`} inert>
         <TorusStampCard stamp={stamp} custom />
       </div>
     </div>
@@ -105,16 +109,29 @@ const stamp = { name: "Your stamp", id: "custom-torus-stamp", cells: [] };
 </script>
 
 <style>
-  .custom-stamp { margin-block: 1rem 2.5rem; text-align: center; }
+  .custom-stamp { margin: 0; text-align: center; }
+  .custom-stamp[open] { margin-bottom: 1.25rem; }
   summary {
     width: fit-content;
-    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-left: auto;
+    gap: .55rem;
     cursor: pointer;
-    font: 600 1rem/1.4 var(--font-sans);
-    text-decoration: underline;
-    text-underline-offset: .16em;
+    font: 550 .93rem/1.4 var(--font-sans);
   }
-  .editor { container-type: inline-size; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: "";
+    width: .47rem;
+    height: .47rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translate(-.12rem, -.1rem) rotate(45deg);
+  }
+  details[open] summary::after { transform: translate(-.12rem, .13rem) rotate(225deg); }
+  .editor { container-type: inline-size; margin-top: .75rem; }
   .drawing-instruction { margin: .6rem 0 .75rem; font: 400 .94rem/1.5 var(--font-sans); }
   @container (min-width: 38.25rem) {
     .drawing-instruction {
@@ -168,10 +185,10 @@ const stamp = { name: "Your stamp", id: "custom-torus-stamp", cells: [] };
     box-shadow: 0 0 0 1px white;
   }
   summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-  .custom-result[inert] { filter: blur(2px); opacity: .45; }
-  .custom-result[inert] :global(.round-board canvas) {
-    background: white url("/torus-stamps/diamond-lattice/127.png") center / cover no-repeat;
-  }
+  /* Keep the drawing grid still as the first mark reveals the result. */
+  .custom-result[inert] { filter: blur(2px); opacity: .4; }
+  .custom-result[inert] :global(.round-board canvas) { background: white var(--preview) center / cover no-repeat; }
+  @container (max-width: 38.249rem) { .custom-result[inert] { display: none; } }
   .custom-result :global([data-product-result]),
   .custom-result :global(.round-controls [data-product-result]:empty) {
     display: block;

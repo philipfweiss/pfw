@@ -4,17 +4,19 @@ date: 2026-12-28
 wide: true
 sections:
   - { id: adding-sandpiles, title: Adding sandpiles }
-  - { id: subtracting-sandpiles, title: Subtracting sandpiles }
   - { id: the-sandpile-group, title: The sandpile group }
+  - { id: zero, title: Zero }
+  - { id: subtracting-sandpiles, title: Subtracting sandpiles }
   - { id: gallery-title, title: Sandpile gallery }
 ---
 
 import order255 from "../../data/sandpile-order-255.txt?raw";
 import SandpileAvalanche from "../../components/SandpileAvalanche.astro";
 import SandpileAddition from "../../components/SandpileAddition.astro";
-import SandpileSubtraction from "../../components/SandpileSubtraction.astro";
+import SandpileTile from "../../components/SandpileTile.astro";
+import SandpileExample from "../../components/SandpileExample.astro";
 import SandpileEquation from "../../components/SandpileEquation.astro";
-import { goal, known, recurrent } from "../../scripts/sandpile-subtraction";
+import { goal, known, single, identity, recurrent } from "../../scripts/sandpile-subtraction";
 import SandpileZero from "../../components/SandpileZero.astro";
 import SandpileGallery from "../../components/SandpileGallery.astro";
 
@@ -46,52 +48,95 @@ import SandpileGallery from "../../components/SandpileGallery.astro";
 
 <SandpileAddition />
 
-<div class="pile-question">
-  <h2 id="subtracting-sandpiles">Subtracting sandpiles</h2>
-
-  <p>Suppose I give you the sum and one of the piles. Can you figure out what I added?</p>
-</div>
-
-<SandpileSubtraction />
-
-<div class="pile-recurrence">
-  <p>One grain in the bottom right gives us threes everywhere. The nine-grain pile works too. It gives us five grains on each square. Each square topples once, sending out four grains and getting two back. That leaves three again.</p>
-
-  <p>Now start with threes everywhere. Can we ever get back to the one-grain pile? We’d have to topple at least once, and the last square to topple would leave a grain on each of its two neighbors.</p>
-
-  <p>We can get to the nine-grain pile from <em>any</em> settled pile. Fill the bottom right to five grains and the other squares to four, then topple each square once.</p>
-
-  <p>A settled pile you can reach from any starting pile by adding grains and letting them settle is called <strong>recurrent</strong>.</p>
-</div>
-
-<SandpileZero>
+<div class="pile-group">
   <h2 id="the-sandpile-group">The sandpile group</h2>
 
-  <p>The recurrent piles on a fixed board form an <strong>abelian group</strong> under sandpile addition. If the sum and the pile I gave you are both recurrent, there’s exactly one recurrent answer.</p>
+  <p>Let’s shrink the board to 2 × 2. Suppose I hand you a settled pile. Which of these two piles can you always make by adding sand and letting it settle?</p>
+</div>
 
-  <SandpileEquation terms={[goal, "-", known, "=", recurrent]} />
+<figure class="pile-pair" aria-label="One grain in the bottom right and two grains on each square">
+  {[single, identity].map((cells, i) => <div>
+    <SandpileTile cells={cells} id={`pair-${i}`} />
+    <SandpileEquation terms={[cells]} />
+  </div>)}
+</figure>
 
-  <p>Look at the two answers again. The nine-grain pile has exactly two more grains on every square. Those eight extra grains, arranged in twos, are the group’s <strong>zero</strong> on this 2 × 2 board.</p>
+<div class="pile-recurrence">
+  <p>You can always make the pile of eight. Bring every square up to four grains. Each square topples once, sending out four grains and getting two back. That leaves two on every square.</p>
 
-  <p>Adding zero to any <em>recurrent</em> pile leaves it unchanged. Adding it to the one-grain pile gives us the nine-grain pile.</p>
+  <p>Could you make the one-grain pile if I gave you threes everywhere? You’d have to topple at least once. The last square to topple would leave a grain on each of its two neighbors. That’s already two grains!</p>
 
-  <p>It takes 149,688 grains to make zero on our 255 × 255 board. Try adding it to itself.</p>
+  <p>A settled pile is <strong>recurrent</strong> if you can reach it this way from <em>any</em> settled pile. On this little board, 192 of the 256 settled piles are recurrent.</p>
 
+  <p>The recurrent piles on a fixed board form an <strong>abelian group</strong> under sandpile addition. We can add them in either order, and we can subtract them too.</p>
+</div>
+
+<div class="pile-identity">
+  <h2 id="zero">Zero</h2>
+
+  <p>What can I add to any recurrent pile and get back exactly what I started with?</p>
+
+  <p>The empty board would do it. The catch is that zero has to belong to the group. We can’t get back to the empty board after a topple, so it isn’t recurrent.</p>
+
+  <p>On the 2 × 2 board, <strong>zero is the pile of eight grains</strong> we just made.</p>
+
+  <p>Pile 1 starts with four grains in all. Add zero, and the top left square has four grains all by itself. Watch the 4 move clockwise around the matrix.</p>
+
+  <p>Each square topples once. It sends out four grains and gets two back, exactly undoing the two we added. You can try all 192 piles.</p>
+</div>
+
+<SandpileExample mode="identity" />
+
+<SandpileZero>
+  <p>Here’s what zero looks like on the 255 × 255 board we started with.</p>
+
+  <p>It takes <strong>149,688 grains</strong> to make zero. That’s more sand than I used to start the avalanche!</p>
+
+  <p>What happens if you add this whole picture to itself? Every square ends up with exactly as many grains as it had before.</p>
+</SandpileZero>
+
+<div class="pile-notes">
   <details>
     <summary>How do you find zero?</summary>
-    <p>On the <button type="button" id="tiny-board">2 × 2 board</button>, fill each square to four grains and topple each square once. You get two grains everywhere. You can do this starting with any settled pile, so the pile of twos is recurrent.</p>
-    <p>We’ve also just seen that adding the pile of twos to itself gives us the same pile back. In a group, the only solution to <var>A</var> + <var>A</var> = <var>A</var> is <var>A</var> = 0.</p>
-    <p>Here’s how I computed the picture. Fill two boards with six grains per square. Settle the first to get <var>A</var>. Subtract <var>A</var> square by square from the untouched board, then settle what’s left to get <var>B</var>.</p>
-    <p>Both boards had at least three grains per square just before settling. You could have filled either one up to that point by adding grains to any settled pile. So <var>A</var> and <var>B</var> are recurrent.</p>
-    <p>Adding <var>A</var> back before the second settling restores the sixes. So <var>A</var> + <var>B</var> = <var>A</var>. Cancel <var>A</var> and you get <var>B</var> = 0.</p>
+    <p>On the <button type="button" id="tiny-board">2 × 2 board</button> we could just put two grains on every square. Here’s a recipe that works on the big board too.</p>
+    <p>Start with six grains per square. Let the sand settle and call the result <var>A</var>. Put six grains per square on a fresh board, take away <var>A</var> square by square and let the rest settle.</p>
+    <p>Both piles are recurrent. Before we let them settle, each had at least three grains on every square, so we could have built either one on top of any settled pile.</p>
+    <p>Adding <var>A</var> back to the second pile gives the same result as starting with sixes everywhere. That’s <var>A</var> again, so the second pile is zero.</p>
   </details>
 
   <details>
     <summary>How many piles are in the group?</summary>
-    <p>On a 2 × 2 board, 192 of the 256 settled piles are recurrent. The 255 × 255 group has about 4.0992 × 10<sup>32996</sup> elements. The exact number has <a href={"data:text/plain;charset=utf-8," + order255.trim()} download="sandpile-group-order-255.txt">32,997 digits</a>.</p>
-    <p>To count them, join neighboring squares by edges. Add one vertex, the <strong>sink</strong>, to catch the grains that fall off the board. Each missing neighbor gives an edge to the sink, so a corner has two. The number of recurrent piles equals the <a href="https://people.reed.edu/~davidp/homepage/publications/primer.pdf#page=5">number of spanning trees</a> of this graph, or equivalently the determinant of its reduced Laplacian.</p>
-    <p>You can play on any finite connected undirected multigraph. Pick a sink. Each other vertex topples when it has enough grains to send one along each incident edge. Parallel edges count separately. Directed graphs work too if every vertex can reach the sink and grains follow outgoing edges.</p>
+    <p>On the 255 × 255 board, the number of recurrent piles has <a href={"data:text/plain;charset=utf-8," + order255.trim()} download="sandpile-group-order-255.txt">32,997 digits</a>.</p>
+    <p>There’s a shortcut for counting them. Join neighboring squares with edges. Wherever a grain can fall off the board, draw an edge to a single point called the <em>sink</em>. Each corner gets two such edges. The number of recurrent piles equals the <a href="https://people.reed.edu/~davidp/homepage/publications/primer.pdf#page=5">number of spanning trees</a> of this graph.</p>
   </details>
-</SandpileZero>
+</div>
+
+<div class="pile-question">
+  <h2 id="subtracting-sandpiles">Subtracting sandpiles</h2>
+
+  <p>Let’s try a subtraction on our little board.</p>
+
+  <SandpileEquation terms={[goal, "-", known, "=", "?"]} />
+
+  <p>Which pile can we add to the second one to get the first? There’s exactly one <strong>recurrent</strong> answer.</p>
+
+  <p>One grain in the bottom right would fill the gap. But that one-grain pile is outside the group. Let’s add zero to it.</p>
+
+  <SandpileEquation terms={[single, "+", identity, "=", recurrent]} />
+
+  <p>We can make this pile starting anywhere. Make the pile of twos as before, then put one more grain in the bottom right.</p>
+
+  <p>Why do all <strong>nine grains</strong> work? The single grain gives us threes everywhere. The other eight add zero to that pile.</p>
+
+  <p>Try adding all nine at once. Each square now has five grains. All four topple once, leaving us with threes everywhere.</p>
+
+  <details>
+    <summary>What if we subtract a pile from itself?</summary>
+    <p>We’re asking which recurrent pile we can add without changing anything. That’s zero.</p>
+    <SandpileEquation terms={[goal, "-", goal, "=", identity]} />
+  </details>
+</div>
+
+<SandpileExample mode="subtraction" />
 
 <SandpileGallery />

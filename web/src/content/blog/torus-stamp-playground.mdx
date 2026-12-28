@@ -2,6 +2,12 @@
 title: Torus Stamp Playground
 date: 2026-12-07
 wide: true
+sections:
+  - { id: stamp-product, title: How to combine stamps }
+  - { id: stamp-combinations, title: Adding rounds }
+  - { id: stamp-group, title: The torus stamp group }
+  - { id: stamp-gallery, title: Stamp gallery }
+  - { id: make-a-stamp, title: Make a stamp, depth: 3 }
 ---
 
 import TorusStampPrimer from "../../components/TorusStampPrimer.astro";
@@ -12,24 +18,47 @@ import stamps from "../../data/torus-stamps.json";
 export const initialStamp = stamps.find(stamp => stamp.id === "diamond-lattice");
 
 <TorusStampPrimer stamp={initialStamp}>
-  <p>I am interested in algebraic structures with complex identity elements. While exploring <a href="https://mathoverflow.net/questions/518451/which-algebraic-structures-have-surprisingly-complicated-identity-elements">this question on MathOverflow</a>, I came across the remarkable <strong>torus stamp groups</strong>.</p>
+  <div slot="lead">
+    <p>If I keep stamping with this little <span class="whitespace-nowrap">cross <TorusStampShape name={initialStamp.name} cells={initialStamp.cells} inline />,</span> round 127 has <strong>9,492 marked squares</strong>. One round later I get the cross back.</p>
 
-  <aside class="stamp-operation" id="stamp-product" aria-label="How to combine stamps">
-    <p>Let’s define a <strong>Stamp</strong> as any pattern of marked squares. Our playground is an <var>n</var> × <var>n</var> board with opposite edges identified, the discrete torus <math aria-label="the integers modulo n, squared"><msup><mrow><mo>(</mo><mi>ℤ</mi><mo>/</mo><mi>n</mi><mi>ℤ</mi><mo>)</mo></mrow><mn>2</mn></msup></math>. Each square holds a value in the two-element field 𝔽₂, with 0 for blank and 1 for marked.</p>
-    <p>To combine stamps <var>A</var> and <var>B</var>, take a fresh board. Press <var>B</var> at each mark of <var>A</var>, aligning its origin with that square. Wrap around the edges. Hits add in 𝔽₂, where 1 + 1 = 0, so only squares hit an odd number of times stay marked.</p>
-  </aside>
+    <p>Start with a single mark in the middle. For the next round, take a fresh board and press the cross at each marked position on the old board. Line up the circle with that square. Two hits on the same square cancel, so keep only the squares with an odd number of hits.</p>
+  </div>
+  <p slot="edges">The first and last rows of the 127 × 127 board are neighbors, and so are its first and last columns. That makes the board a <strong>torus</strong>.</p>
 
-  <p>Round 0 is a single marked square at the origin. Choose a stamp and keep applying it. On a torus with odd side length, the patterns in rounds 1 onward form a cyclic <a href="https://en.wikipedia.org/wiki/Group_(mathematics)">group</a> under stamping. For a fixed torus, the stamp determines this group. When you combine two rounds, their round numbers add. For example, if you press a round 12 pattern into a round 37 one, you’ll get a round 49 pattern.</p>
+  <div slot="product">
+    <h2 id="stamp-product">How to combine stamps</h2>
+    <p>We can use any pattern as a stamp, with the circle at the center of the board. To multiply two stamps, press the second at every mark of the first and cancel hits in pairs.</p>
 
-  <p>The torus stamp group <span class="example-right">to the right</span><span class="example-below">below</span> starts with this stamp&nbsp;<TorusStampShape name={initialStamp.name} cells={initialStamp.cells} inline />.</p>
+    <p>In this example we use a row of three marks as both stamps.</p>
+  </div>
+  <p slot="cancellation">The middle square gets three hits and each end gets one. The two squares in between get two hits apiece and come out blank.</p>
 
-  <p>For the stamps in the gallery, round 0 lies outside the cycle. In the example shown here, round 127 is the identity. If you press it into any other round <var>R</var>, you get <var>R</var> back.</p>
+  <div slot="combinations">
+    <h2 id="stamp-combinations">Adding rounds</h2>
+    <p>Two hits on the same square would make two identical copies of the cross in the next round. Those copies would cancel anyway, so we can drop the pair as soon as it lands.</p>
 
-  <p>I built this visualization so you can play around with these beautiful stamp groups.</p>
+    <p>That lets us work out what three rounds do to a single mark and use the result as a stamp. Press the round 3 stamp at each mark of round 2 and you get round 5.</p>
+  </div>
+  <p slot="wraparound">Rounds 43 and 85 have 1,760 marks apiece, so multiplying them gives 1,760 × 1,760 = <strong>3,097,600 hits</strong>. After cancellation, the eight marks of the original cross are all that’s left.</p>
 
+  <div slot="group">
+    <h2 id="stamp-group">The torus stamp group</h2>
+    <p>Round 128 is round 1 again. So round 129 is round 2, and so on.</p>
+  </div>
+
+  <p>Pick any pattern in the cycle and press it at each of the 9,492 marks of round 127. After the pairs cancel, you get back the pattern you picked. Adding 127 takes you once around the cycle, so round 127 is the identity for these stamps. It plays the role of <strong>zero</strong> when we add round numbers.</p>
+
+  <p>To undo 42 rounds, stamp another 85. Since <strong>42 + 85</strong> is 127, round 85 is the inverse of round 42. The 127 patterns form a <a href="https://en.wikipedia.org/wiki/Cyclic_group">cyclic group</a> in which we multiply stamps by adding their round numbers modulo 127.</p>
+
+  <details>
+    <summary>Why exactly 127 rounds?</summary>
+    <p>Write <var>S</var> for the cross. Stamp multiplication is convolution over 𝔽<sub>2</sub> on the torus, and round <var>n</var> is <var>S</var><sup><var>n</var></sup>.</p>
+    <p>When we square a stamp, a mark at offset <var>u</var> and a mark at offset <var>v</var> give a hit at <var>u</var> + <var>v</var> in either order. If the marks are distinct, those two hits cancel. What survives is each mark paired with itself, so squaring doubles every offset.</p>
+    <p>Squaring seven times multiplies the offsets by 128. Since 128 ≡ 1 modulo 127, all the marks land where they started and <var>S</var><sup>128</sup> = <var>S</var>. The period divides 127. Its only smaller divisor is 1, and doubling the offsets changes the cross, so the period is exactly 127.</p>
+    <p>A single mark at the origin is an identity for every stamp. Every positive round of the cross has an even number of marks, since each press adds eight hits and cancellation removes them in pairs. The starting mark sits outside the group of 127 patterns.</p>
+  </details>
 </TorusStampPrimer>
 
-<section class="stamp-collection" aria-labelledby="stamp-playground">
-  <h2 id="stamp-playground">Stamp Playground</h2>
-  <TorusStampGallery />
+<section class="stamp-collection" id="stamp-playground" aria-labelledby="stamp-gallery">
+  <TorusStampGallery exclude={initialStamp.id} />
 </section>

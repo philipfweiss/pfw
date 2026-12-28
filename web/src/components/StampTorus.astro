@@ -1,0 +1,30 @@
+---
+import StampPlayer from "./StampPlayer.astro";
+interface Props { stamp: { cells: number[][] } }
+const { stamp } = Astro.props;
+---
+<StampPlayer stamp={stamp} />
+<dialog class="stamp-viewer" aria-labelledby="wrap-heading">
+  <header>
+    <h3 id="wrap-heading"></h3>
+    <form method="dialog"><button aria-label="Close 3D view">×</button></form>
+  </header>
+  <StampPlayer />
+</dialog>
+
+<script>
+  // Bundle both examples together. Small standalone scripts get inlined by
+  // Astro and cannot run under this site's script-src 'self' policy.
+  import "../scripts/stamp-wrap";
+  import "../scripts/stamp-pairs";
+</script>
+
+<style>
+  .stamp-viewer { width: calc(.9 * min(96vw, 49rem, 100dvh - 7.5rem)); max-height: 96dvh; margin: auto; border: 0; border-radius: .75rem; background: white; color: var(--ink); padding: .9rem 1rem 1.1rem; }
+  .stamp-viewer::backdrop { background: #12142680; }
+  header { display: flex; align-items: center; gap: 1rem; justify-content: space-between; margin: 0 0 .45rem .35rem; }
+  h3 { font: 650 1rem/1.2 var(--font-sans); margin: 0; }
+  button { cursor: pointer; width: 2.6rem; height: 2.6rem; border-radius: 50%; font: 600 1.5rem/1 var(--font-sans); }
+  button:hover { background: var(--highlight); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+</style>

@@ -1,18 +1,19 @@
 ---
 import type { CollectionEntry } from "astro:content";
+import type { getBlogPosts } from "../lib/blog";
 import Base from "./Base.astro";
 import BlogContents from "../components/BlogContents.astro";
+import BlogDate from "../components/BlogDate.astro";
 import "@fontsource-variable/eb-garamond/wght-italic.css";
 import "../styles/blog.css";
 
 interface Props {
   post: CollectionEntry<"blog"> | null;
-  posts: CollectionEntry<"blog">[];
+  posts: Awaited<ReturnType<typeof getBlogPosts>>;
 }
 
 const { post, posts } = Astro.props;
 const data = post?.data;
-const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 ---
 
 <Base
@@ -21,36 +22,40 @@ const longDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone:
   articlePath={post ? `/blog/${post.id}/` : undefined}
 >
   <div class:list={["blog-reader", { "blog-reader-wide": data?.wide }]}>
-    <a class="blog-skip" href="#article">Skip to article</a>
-    <aside class="blog-rail" aria-label="Blog index">
+    {post && <a class="blog-skip" href="#article">Skip to article</a>}
+    <div class="blog-rail">
       <header class="blog-mast">
         <a class="blog-author" href="/">Philip Weiss</a>
         <a class="blog-name" href="/blog/">Blog</a>
       </header>
-      {posts.length > 0 && <>
-        <div class="blog-desktop-contents">
-          <p class="blog-contents-label">Contents</p>
-          <BlogContents posts={posts} current={post?.id} />
-        </div>
+      {post && <>
+        <details class="blog-desktop-contents" open>
+          <summary aria-label="Toggle sidebar" title="Toggle sidebar">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="1.75" y="2.75" width="16.5" height="14.5" rx="2" />
+              <path d="M7 3v14" />
+            </svg>
+          </summary>
+          <BlogContents posts={posts} current={post.id} />
+        </details>
         <details class="blog-mobile-contents">
           <summary>Contents</summary>
-          <BlogContents posts={posts} current={post?.id} />
+          <BlogContents posts={posts} current={post.id} />
         </details>
       </>}
-    </aside>
+    </div>
     <main id="article" class="blog-page" tabindex="-1">
       {data ? (
         <article class="blog-article">
           <header class="blog-head">
-            <time datetime={data.date.toISOString().slice(0, 10)}>{longDate.format(data.date)}</time>
+            <BlogDate date={data.date} />
             <h1>{data.title}</h1>
             {data.description && <p>{data.description}</p>}
           </header>
           <div class="blog-prose"><slot /></div>
         </article>
-      ) : (
-        <div class="blog-head"><h1>Blog</h1><p>No posts yet.</p></div>
-      )}
+      ) : <p>No posts yet.</p>}
     </main>
   </div>
+  <script is:inline defer src="/scripts/blog.js?v=2"></script>
 </Base>

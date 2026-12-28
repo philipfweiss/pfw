@@ -1,16 +1,20 @@
 import { animateStampPress } from "./animate-stamp-press";
 import { setUpCloseUp } from "./stamp-close-up";
 import { setUpIdentityHelp } from "./stamp-identity-help";
-import { renderRound, resultRound, type RoundRequest } from "./torus-round";
+import { resultRound } from "./torus-round";
+import { renderDisplayRound, type DisplayRequest } from "./stamp-colors";
+
+const colorOption = document.querySelector<HTMLInputElement>("#stamp-colors")!;
+colorOption.checked = true;
 
 type Board = { rgba: ArrayBuffer; count: number };
 type WorkerReply = (Board & { id: number }) | { id: number; error: string };
 
 let worker: Worker | undefined;
 let nextId = 0;
-async function calculate(cells: number[][], size: number, round: number, signal: AbortSignal): Promise<Board> {
-  const request: RoundRequest = { id: ++nextId, cells, size, round };
-  signal.throwIfAborted();
+async function calculate(cells: number[][], size: number, round: number, color: boolean, signal: AbortSignal): Promise<Board> {
+  const request: DisplayRequest = { id: ++nextId, cells, size, round, color };
+  if (signal.aborted) throw signal.reason;
   let abort: (() => void) | undefined;
   let unreadable: (() => void) | undefined;
   try {
@@ -31,8 +35,8 @@ async function calculate(cells: number[][], size: number, round: number, signal:
   } catch {
     worker?.terminate();
     worker = undefined;
-    signal.throwIfAborted();
-    return renderRound(request);
+    if (signal.aborted) throw signal.reason;
+    return renderDisplayRound(request);
   } finally {
     if (abort) signal.removeEventListener("abort", abort);
     if (worker && unreadable) worker.removeEventListener("messageerror", unreadable);
@@ -69,18 +73,26 @@ export function setUpStampCard(card: HTMLElement) {
   const destination = action.querySelector<HTMLElement>("[data-destination]")!;
   const navigation = card.querySelector<HTMLElement>("[data-board-nav]")!;
   const boardSize = card.querySelector("fieldset");
+  const preview = card.querySelector<HTMLImageElement>('[data-side="127"] img');
   const canvas = card.querySelector<HTMLCanvasElement>(".round-board canvas")!;
   const closeUp = setUpCloseUp(card);
   const caption = card.querySelector<HTMLElement>(".round-board figcaption")!;
   const status = card.querySelector<HTMLElement>(".board-message")!;
-  const name = card.querySelector("h3")!.textContent;
+  const heading = card.querySelector("h3")!;
+  let name = heading.textContent;
   let cells: number[][] = JSON.parse(card.dataset.cells!);
-  const custom = card.hasAttribute("data-custom-board");
+  const dynamic = !card.hasAttribute("data-torus-card");
   let size = Number(boardSize?.querySelector<HTMLInputElement>(":checked")?.value ?? 127);
   const updateHelpSize = setUpIdentityHelp(controls, size);
   let round = size;
   let controller: AbortController | undefined;
-  let pendingImage: HTMLImageElement | undefined;
+
+  const view = card.querySelector<HTMLButtonElement>("[data-view-stamp]")!;
+  const hasIntroPlayer = card.closest(".stamp-example") !== null;
+  view.addEventListener("click", () => {
+    if (!cells.length) return;
+    card.dispatchEvent(new CustomEvent("stamp:view", { bubbles: true, detail: { name, round, size, cells } }));
+  });
 
   function updateIdentityActions() {
     const atIdentity = card.hasAttribute("data-at-identity") && input.valueAsNumber === size;
@@ -92,23 +104,6 @@ export function setUpStampCard(card: HTMLElement) {
     card.toggleAttribute("data-at-identity", shown);
     updateIdentityActions();
   }
-
-  function showIdentity() {
-    setIdentityShown(true);
-    delete card.dataset.drawn;
-    const image = card.querySelector<HTMLImageElement>(`[data-side="${size}"] img`)!;
-    if (image.complete && image.naturalWidth) closeUp.showImage(image, size);
-    else {
-      pendingImage = image;
-      closeUp.clear();
-    }
-  }
-  card.addEventListener("load", event => {
-    if (pendingImage && event.target === pendingImage) {
-      closeUp.showImage(pendingImage, size);
-      pendingImage = undefined;
-    }
-  }, true);
 
   function updateDestination(completedEquation = "") {
     updateIdentityActions();
@@ -125,6 +120,8 @@ export function setUpStampCard(card: HTMLElement) {
   }
 
   function updateControls() {
+    // The opening player already shows the full 127-round example.
+    view.hidden = hasIntroPlayer && size === 127 && round === 127;
     input.value = String(round);
     updateDestination();
   }
@@ -132,12 +129,6 @@ export function setUpStampCard(card: HTMLElement) {
   function showBoard(board: Board, keepCloseUp = false) {
     setIdentityShown(round === size);
     if (!keepCloseUp) closeUp.showStill(new Uint8ClampedArray(board.rgba), size);
-    if (round === size && !custom) {
-      delete card.dataset.drawn;
-      canvas.width = canvas.height = 1;
-      caption.textContent = "";
-      return;
-    }
     canvas.width = canvas.height = size;
     const pixels = new ImageData(new Uint8ClampedArray(board.rgba), size, size);
     canvas.getContext("2d")!.putImageData(pixels, 0, 0);
@@ -146,23 +137,32 @@ export function setUpStampCard(card: HTMLElement) {
     card.dataset.drawn = "";
   }
 
-  function selectRound(nextRound: number, product?: { a: number; b: number }) {
+  function selectRound(nextRound: number, product?: { a: number; b: number }, recolor = false) {
     controller?.abort();
-    pendingImage = undefined;
     waiting.delete(card);
+    card.dataset.interactive = "";
     round = nextRound;
-    setIdentityShown(false);
-    updateControls();
+    const color = colorOption.checked;
+    if (!recolor) {
+      setIdentityShown(false);
+      updateControls();
+    }
     status.textContent = "";
-    if (custom && !cells.length) { closeUp.clear(); return; }
-    if (round === size && !product && !custom) {
-      showIdentity();
+    if (dynamic && !cells.length) { closeUp.clear(); return; }
+    // Only reuse a decoded preview. All other rounds, sizes and inks render
+    // locally, keeping the last board visible until its replacement is ready.
+    if (!product && color && round === size && size === 127 && preview?.complete && preview.naturalWidth) {
+      setIdentityShown(true);
+      closeUp.showImage(preview, size);
+      delete card.dataset.drawn;
+      canvas.width = canvas.height = 1;
+      caption.textContent = "";
       return;
     }
 
     controller = new AbortController();
     const { signal } = controller;
-    status.textContent = product ? `Combining rounds ${product.a} and ${product.b}` : `Drawing round ${round}`;
+    if (!recolor) status.textContent = product ? `Combining rounds ${product.a} and ${product.b}` : `Drawing round ${round}`;
 
     const finish = (board: Board, keepCloseUp = false) => {
       if (signal.aborted) return;
@@ -180,12 +180,12 @@ export function setUpStampCard(card: HTMLElement) {
       if (product) {
         // A partial animation is disposable. The product itself is F^(a+b).
         try {
-          finish(renderRound({ id: 0, cells, size, round: nextRound }));
+          finish(renderDisplayRound({ id: 0, cells, size, round: nextRound, color }));
           return;
         } catch (displayError) { error = displayError; }
       }
       console.error("Could not display the torus stamp round.", error);
-      if (custom) {
+      if (dynamic) {
         setIdentityShown(false);
         canvas.width = canvas.height = 1;
         canvas.setAttribute("aria-label", "This round could not be drawn.");
@@ -196,13 +196,17 @@ export function setUpStampCard(card: HTMLElement) {
       }
       status.textContent = `Could not draw round ${round}. Showing the identity.`;
       round = size;
+      delete card.dataset.interactive;
+      delete card.dataset.drawn;
+      closeUp.clear();
+      setIdentityShown(true);
       updateControls();
-      showIdentity();
     };
 
     waiting.set(card, async () => {
       try {
-        const board = await calculate(cells, size, product?.a ?? round, signal);
+        // Animation sources must stay binary. Color belongs to the displayed result.
+        const board = await calculate(cells, size, product?.a ?? round, !product && color, signal);
         if (signal.aborted) return;
         if (!product) {
           finish(board);
@@ -215,7 +219,7 @@ export function setUpStampCard(card: HTMLElement) {
         canvas.setAttribute("aria-label", `Combining rounds ${product.a} and ${product.b} of ${name}.`);
         // Animation continues on this card while the shared worker serves the others.
         void animateStampPress({
-          canvas, closeUp, size, cells, source: board.rgba, operandRound: product.b, signal,
+          canvas, closeUp, size, cells, source: board.rgba, operandRound: product.b, colorRound: color ? nextRound : undefined, signal,
           onPhase: text => { if (!signal.aborted) status.textContent = text; },
         }).then(board => finish(board, true)).catch(failed);
       } catch (error) {
@@ -224,6 +228,10 @@ export function setUpStampCard(card: HTMLElement) {
     });
     void runQueue();
   }
+
+  colorOption.addEventListener("change", () => {
+    if (cells.length) selectRound(round, undefined, true);
+  });
 
   function updateBounds() {
     input.max = multiplier.max = String(size);
@@ -266,11 +274,17 @@ export function setUpStampCard(card: HTMLElement) {
   multiplier.addEventListener("input", () => updateDestination());
 
   updateBounds();
-  updateControls();
+  if (dynamic) updateControls();
+  else selectRound(size);
   navigation.hidden = false;
   controls.hidden = false;
-  if (!custom) showIdentity();
-  return (editedCells: number[][]) => {
+  return (editedCells: number[][], selectedName?: string) => {
+    if (selectedName) {
+      name = selectedName;
+      heading.textContent = name;
+      view.setAttribute("aria-label", view.title = `Play ${name} in 3D`);
+      card.querySelector(".stamp-close-up")!.setAttribute("aria-label", `Cell close-up for ${name}`);
+    }
     cells = editedCells;
     if (!cells.length) {
       canvas.width = canvas.height = 1;

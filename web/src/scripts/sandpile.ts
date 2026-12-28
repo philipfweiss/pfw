@@ -12,6 +12,8 @@ export const palettes = {
   Orchard: ["#102d28", "#278f73", "#c4dc6b", "#ffac61", "#feebdd"],
   Ember: ["#291732", "#952550", "#f36b42", "#ffd581", "#fffbf0"],
   Porcelain: ["#f8f4ec", "#97c5d6", "#3070a0", "#132f58", "#dc633f"],
+  Berry: ["#fff0de", "#ffad7d", "#d64363", "#331839", "#72d7cd"],
+  Jade: ["#172533", "#15685d", "#4cb79e", "#ffedb9", "#f26745"],
   Ink: ["#f9f9f9", "#bcbcbc", "#656565", "#101010", "#ea8745"],
 };
 

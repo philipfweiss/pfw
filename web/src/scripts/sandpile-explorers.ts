@@ -1,5 +1,5 @@
 import { boardMask, palettes } from "./sandpile";
-import { collection, fill, side, readPile } from "./sandpile-collection";
+import { collection, doubleZero, side, readPile } from "./sandpile-collection";
 import { surfaceView } from "./sandpile-surface";
 import type { Surface } from "./sandpile-wrapped";
 import type { GalleryFrame } from "./sandpile-gallery";
@@ -283,7 +283,7 @@ function setUpGallery() {
     status.textContent = "";
     playing = false;
     mode.hidden = false;
-    replay.textContent = "Watch it settle";
+    replay.textContent = "Add zero to itself";
   }
 
   function showResult(surface = false) {
@@ -297,7 +297,7 @@ function setUpGallery() {
       stopModel = surfaceView(model, example);
     } else {
       view.draw(example.mask, example.settled, example.colors);
-      view.canvas.setAttribute("aria-label", example.name + " on a " + side + " by " + side + " grid");
+      view.canvas.setAttribute("aria-label", "Sandpile zero for " + example.name + " on a " + side + " by " + side + " grid");
     }
   }
 
@@ -342,12 +342,12 @@ function setUpGallery() {
 
   replay.onclick = () => {
     if (playing) return showResult();
-    const { mask, colors, surface } = picture(chosen);
-    const initial = fill(mask);
+    const { mask, colors, surface, settled } = picture(chosen);
+    const initial = doubleZero(settled);
     showResult();
     playing = true;
     mode.hidden = true;
-    replay.textContent = "Show result";
+    replay.textContent = "Show zero";
     view.draw(mask, initial, colors);
     job.run<GalleryFrame[]>({ action: "replay", size: side, mask, surface, cells: initial }, frames => {
       // Hold the initial arrangement and the first round long enough to
@@ -365,7 +365,7 @@ function setUpGallery() {
           view.draw(mask, frame.cells, colors, blend);
           previous = k;
         }
-        return k === 0 ? "Start" : k === frames.length - 1 ? "Settled" : "Round " + number.format(frame.round);
+        return k === 0 ? "0 + 0" : k === frames.length - 1 ? "Zero" : "Round " + number.format(frame.round);
       }, true, showResult);
     });
   };

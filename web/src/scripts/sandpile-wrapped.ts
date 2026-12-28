@@ -1,5 +1,5 @@
 import { SquareGrid, type SandpileGraph } from "./sandpile-graph.ts";
-import { stabilize } from "./sandpile-zero.ts";
+import { sandpileZero, stabilize } from "./sandpile-zero.ts";
 
 export type Surface = "plane" | "cylinder" | "mobius" | "torus";
 
@@ -16,6 +16,15 @@ export function settleSurface(
   odometer?.fill(0);
   if (surface === "plane") return stabilize(n, mask, initial, undefined, odometer);
   return new WrappedGrid(n, mask, surface).settle(initial, odometer);
+}
+
+// For a grid of degree four, 2m has six grains on every playable square.
+// Both stabilizations must use the board's seams, including the Möbius twist.
+export function surfaceZero(n: number, mask: Uint8Array, surface: Surface): Uint8Array {
+  if (surface === "plane") return sandpileZero(n, mask);
+  const six = Uint32Array.from(mask, active => active ? 6 : 0);
+  const first = settleSurface(n, mask, six, surface);
+  return settleSurface(n, mask, six.map((h, i) => h - first[i]), surface);
 }
 
 // A one-cell border holds copies of the opposite edges. Both the parallel

@@ -1,0 +1,35 @@
+---
+import { stampPreview } from "../lib/stamp-preview";
+interface Props { stamp?: { cells: number[][] } }
+const { stamp } = Astro.props;
+---
+<figure class="stamp-wrap" data-example={stamp ? JSON.stringify(stamp.cells) : undefined}>
+  {stamp && <img src={await stampPreview(stamp)} alt="The 9,492 marked squares of the Diamond lattice identity." width="127" height="127" />}
+  <canvas hidden width="1" height="1" role="img"></canvas>
+  <figcaption hidden>
+    <button type="button" data-play>
+      <svg width="11" height="12" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M1 0 12 6 1 12Z" /></svg>
+      <span>Play in 3D</span>
+    </button>
+    <input type="range" min="0" max="127" value="127" step="1" aria-label="Evolution round" autocomplete="off" />
+    <span class="round"></span>
+  </figcaption>
+</figure>
+
+<style>
+  .stamp-wrap { width: 100%; margin: 0; }
+  [data-example] { grid-area: wrap; align-self: center; justify-self: center; width: 90%; max-width: 22.5rem; }
+  .stamp-wrap canvas, .stamp-wrap img { width: 100%; height: auto; aspect-ratio: 1; vertical-align: top; }
+  .stamp-wrap img, canvas[data-flat][width="127"] { image-rendering: pixelated; }
+  @media (max-width: 32rem) { [data-example] { max-width: 18rem; } }
+  figcaption:not([hidden]) { display: flex; align-items: center; gap: .55rem; margin-top: .55rem; }
+  figcaption { color: var(--faded); font: 500 .83rem/1.25 var(--font-sans); font-variant-numeric: tabular-nums; }
+  button { display: inline-flex; gap: .4rem; align-items: center; justify-content: center;
+    flex: none; width: 6.25rem; height: 2.35rem; font-weight: 600; background: var(--ink);
+    color: white; border-radius: .36rem; cursor: pointer; }
+  button:hover { background: #333; }
+  input { min-width: 0; flex: 1; height: 2.4rem; accent-color: var(--ink); cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .round { min-width: 4.8rem; text-align: right; }
+  @media print { figcaption:not([hidden]) { display: none; } }
+</style>

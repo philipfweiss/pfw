@@ -1,0 +1,32 @@
+---
+import SandpileEquation from "./SandpileEquation.astro";
+import SandpileTile from "./SandpileTile.astro";
+import SandpileTimeline from "./SandpileTimeline.astro";
+import { examples, identity, known, recurrent, goal } from "../scripts/sandpile-subtraction";
+
+interface Props { mode: "identity" | "subtraction" }
+const { mode } = Astro.props;
+const zero = mode === "identity";
+const [left, right, result] = zero ? [examples[0], identity, examples[0]] : [known, recurrent, goal];
+---
+<figure class:list={["sand-explorer", "small-sum", mode]} data-example={mode}
+  aria-label={zero ? "Adding zero to a recurrent pile" : "Checking the difference by addition"}>
+  {zero && <div class="choose-pile" hidden>
+    <button class="icon" aria-label="Previous recurrent pile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7"/></svg></button>
+    <span aria-live="polite">Pile 1 of {examples.length}</span>
+    <button class="icon" aria-label="Next recurrent pile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7"/></svg></button>
+  </div>}
+  <SandpileTile cells={result} id={mode} animated />
+  <div class="calculation">
+    <SandpileEquation terms={[left]} />
+    <span>+</span>
+    <SandpileEquation terms={[right]} />
+    <span data-operation>=</span>
+    <span class="outcome"><SandpileEquation terms={[result]} /><span hidden>?</span></span>
+  </div>
+  <SandpileTimeline name={zero ? "adding zero" : "subtraction check"} hidden />
+</figure>
+<script>
+  import { playExample } from "../scripts/sandpile-example";
+  document.querySelectorAll<HTMLElement>("[data-example]").forEach(playExample);
+</script>

@@ -1,18 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collection, fill, side } from "../src/scripts/sandpile-collection.ts";
+import { collection, side } from "../src/scripts/sandpile-collection.ts";
 import { drainEdges, surfacePainter } from "../src/scripts/sandpile-surface.ts";
 import { surfaceGraph } from "../src/scripts/sandpile-wrapped.ts";
 import { raster } from "../src/scripts/sandpile-raster.ts";
 
-test("each gold edge marks exactly one grain lost in the first wave on all 80 boards", () => {
+test("each gold edge marks one lost grain when every square topples once", () => {
   for (const { name, surface, mask: outline } of collection) {
     const mask = outline(side);
-    const heights = fill(mask);
+    const heights = Uint32Array.from(mask, active => 4 * active);
     const after = new Uint32Array(mask.length);
     surfaceGraph(side, mask, surface).wave(heights, after, new Float64Array(mask.length));
+    // The 3D rim follows one incoming and one outgoing edge at most
+    // per vertex. Two holes touching only at a corner would break it.
+    const edges = drainEdges({ surface, mask });
+    assert.equal(new Set(edges.map(([a]) => a)).size, edges.length, name);
+    assert.equal(new Set(edges.map(([, b]) => b)).size, edges.length, name);
     // A clockwise edge of the quad belongs to the cell on its right.
-    for (const [a,b] of drainEdges({ surface, mask })) {
+    for (const [a,b] of edges) {
       const stride = side + 1;
       assert.ok([1, -1, stride, -stride].includes(b - a));
       const corner = a < b ? (b-a === 1 ? a : a-1) : (a-b === 1 ? b-stride : b);

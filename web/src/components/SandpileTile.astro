@@ -1,0 +1,33 @@
+---
+import { dots } from "../scripts/sandpile-tile";
+interface Props { id: string; cells: Uint32Array; animated?: boolean }
+const { id, cells, animated } = Astro.props;
+const balls = Array.from(cells, (h, i) => dots(i, h)).flat();
+const slots = animated ? 20 : balls.length;
+---
+<svg class="pile-tile" viewBox="0 0 216 190" aria-hidden="true">
+  <defs>
+    <linearGradient id={`tile-${id}`} x1="0" y1="0" x2=".9" y2="1">
+      <stop stop-color="#fdfdfb"/><stop offset="1" stop-color="#e3e4de"/>
+    </linearGradient>
+    <radialGradient id={`grain-${id}`} cx=".32" cy=".2" r=".83">
+      <stop stop-color="#fffae0"/><stop offset=".16" stop-color="#ffd16e"/>
+      <stop offset=".58" stop-color="#ce791c"/><stop offset=".91" stop-color="#793f0e"/>
+      <stop offset="1" stop-color="#ba7738"/>
+    </radialGradient>
+    <radialGradient id={`shadow-${id}`}>
+      <stop stop-color="#482816" stop-opacity=".62"/><stop offset="1" stop-color="#482816" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="24" y="22" width="168" height="149" rx="4" fill="#747873"/>
+  <rect x="24" y="22" width="168" height="144" rx="4" fill="#a7aba6"/>
+  {Array.from(cells, (_, i) =>
+    <rect data-tile x={25 + i % 2 * 84} y={23 + Math.floor(i / 2) * 72}
+      width="82" height="70" rx="3" fill={`url(#tile-${id})`} />)}
+  {Array.from({ length: slots }, (_, i) =>
+    <ellipse cx={(balls[i]?.x ?? 0) + 4} cy={(balls[i]?.y ?? 0) + 8} opacity={balls[i] ? 1 : 0}
+      rx="17" ry="13" fill={`url(#shadow-${id})`} />)}
+  {Array.from({ length: slots }, (_, i) =>
+    <circle cx={balls[i]?.x ?? 0} cy={balls[i]?.y ?? 0} opacity={balls[i] ? 1 : 0}
+      r="11.3" fill={`url(#grain-${id})`} />)}
+</svg>

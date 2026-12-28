@@ -4,8 +4,9 @@
     python3 tools/torus_stamps.py --check
     python3 tools/torus_stamps.py --survey /tmp/stamp-survey
 
-The survey reconstructs the 4,096 candidates and the contact sheets used to
-choose the gallery. The chosen stamps and their names are in the JSON manifest.
+The survey reconstructs the original 4,096-stamp study and makes color
+contact sheets for the current gallery. The manifest records the offsets
+needed to reproduce each board exactly.
 """
 
 import argparse
@@ -231,6 +232,27 @@ def contact_sheets(path, label, stamps, indices):
         sheet.save(path / f'{label}-{start // 48 + 1}.png')
 
 
+def color_gallery(records, directory):
+    # Match stamp-colors.ts. Color records how many hits the last press made.
+    inks = np.array([[21, 22, 73], [43, 75, 218], [0, 158, 137],
+                     [240, 74, 36], [173, 16, 86]], dtype=np.uint8)
+    gallery = [r for r in records if r["id"] != "diamond-lattice"]
+    for start in range(0, len(gallery), 40):
+        sheet = Image.new("RGB", (8 * 144, 5 * 160), "white")
+        draw = ImageDraw.Draw(sheet)
+        for i, stamp in enumerate(gallery[start:start + 40]):
+            previous = stamp_power(stamp["cells"], 127, 126)
+            hits = np.zeros_like(previous, dtype=np.uint8)
+            for x, y in stamp["cells"]:
+                hits += np.roll(previous, (y, x), axis=(0, 1))
+            pixels = inks[np.minimum(hits // 2, len(inks) - 1)]
+            pixels[hits % 2 == 0] = 255
+            x, y = (i % 8) * 144 + 8, (i // 8) * 160 + 6
+            sheet.paste(Image.fromarray(pixels), (x, y))
+            draw.text((x, y + 130), stamp["name"], fill="black")
+        sheet.save(directory / f"color-{start // 40 + 1}.png")
+
+
 def survey(records, directory):
     stamps = candidates(records)
     signatures = set()
@@ -271,6 +293,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     records = json.loads(MANIFEST.read_text())
     if args.survey:
-        survey(records, args.survey)
+        survey(json.loads(MANIFEST.with_name("torus-stamps-2026-12-07.json").read_text()), args.survey)
+        color_gallery(records, args.survey)
     else:
         render(records, args.check)

@@ -8,7 +8,7 @@ const settled = previews.trim().split("\n");
 ---
 <section id="playground" class="sand-explorer" aria-labelledby="gallery-title">
   <h2 id="gallery-title">Sandpile gallery</h2>
-  <p class="gallery-intro">On each of these 80 boards, I put <strong>four grains on every square</strong> and let the sand settle. The first picture shows a torus with eight holes, cut open and laid flat. Hover or tap to see each board in 3D. Gold marks where grains can escape.</p>
+  <p class="gallery-intro">Here are some of my favorite sandpile zeros. Hover over an image or tap it to see the surface it’s defined on.</p>
   <div class="recipes">
     {collection.map(({ name, caption }, i) =>
       <button type="button" data-recipe={i} aria-label={name} aria-description={caption} aria-haspopup="dialog">
@@ -34,7 +34,7 @@ const settled = previews.trim().split("\n");
     <div class="playback">
       <SandpileTimeline name="sandpile" hidden />
       <button id="surface-toggle" type="button">View in 3D</button>
-      <button id="replay-pile" class="primary" type="button">Watch it settle</button>
+      <button id="replay-pile" class="primary" type="button">Add zero to itself</button>
     </div>
     <div class="feedback" role="status"></div>
   </dialog>

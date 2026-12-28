@@ -11,5 +11,7 @@ export default defineConfig({
   devToolbar: { enabled: false },
   vite: {
     plugins: [tailwindcss()],
+    // The site's script-src 'self' policy also applies to small Astro entries.
+    build: { assetsInlineLimit: (path) => path.endsWith(".js") ? false : undefined },
   },
 });

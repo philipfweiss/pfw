@@ -1,27 +1,206 @@
 ---
+import { hitColors } from "../scripts/stamp-colors";
 import stamps from "../data/torus-stamps.json";
 import CustomTorusStamp from "./CustomTorusStamp.astro";
 import TorusStampCard from "./TorusStampCard.astro";
+import TorusStampShape from "./TorusStampShape.astro";
+import { stampPreview } from "../lib/stamp-preview";
+
+interface Props { exclude: string }
+const { exclude } = Astro.props;
+const gallery = stamps.filter(stamp => stamp.id !== exclude);
+const previews = await Promise.all(gallery.map(stamp => stampPreview(stamp)));
+const selected = { id: "selected-stamp", name: "Selected stamp", cells: [] };
 ---
 
-<CustomTorusStamp />
-<div class="stamp-gallery">
-  <div class="stamp-grid">
-    {stamps.map(stamp => <TorusStampCard stamp={stamp} />)}
-  </div>
+<div class="stamp-heading">
+  <h2 id="stamp-gallery">Stamp gallery</h2>
+  <CustomTorusStamp>
+    <div data-editor-options>
+      <div class="stamp-options" hidden>
+        <label>
+          <input type="checkbox" id="stamp-colors" checked autocomplete="off" aria-describedby="hit-key" />
+          Color by hits
+        </label>
+        <span class="hit-key" id="hit-key">
+          <span class="sr-only">Hits in the final press of the original stamp. Even hits cancel.</span>
+          {hitColors.map((color, i) => (
+            <span><i style={{ backgroundColor: color }}></i>{2 * i + 1}{i === hitColors.length - 1 && "+"}</span>
+          ))}
+        </span>
+        <label>
+          <input type="checkbox" id="show-stamp-close-ups" autocomplete="off" aria-label="Show board close-ups" />
+          Close-ups
+        </label>
+      </div>
+    </div>
+  </CustomTorusStamp>
+  <p>Here’s what zero looks like for {gallery.length} other stamps on the same 127 × 127 torus.</p>
 </div>
 
+<div class="stamp-grid">
+  {gallery.map((stamp, i) => (
+    <a href={`/torus-stamps/${stamp.id}/1023-color.png`} aria-label={stamp.name}
+      data-stamp-name={stamp.name} data-cells={JSON.stringify(stamp.cells)}>
+      <img src={previews[i]} width="127" height="127" alt="" decoding="sync" />
+      <span class="stamp-label" aria-hidden="true">
+        <TorusStampShape name={stamp.name} cells={stamp.cells} />
+        {stamp.name}
+      </span>
+    </a>
+  ))}
+</div>
+
+<dialog id="stamp-inspector" aria-labelledby="selected-name">
+  <header>
+    <button type="button" data-previous aria-label="Previous stamp" title="Previous stamp">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" /></svg>
+    </button>
+    <button type="button" data-next aria-label="Next stamp" title="Next stamp">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7" /></svg>
+    </button>
+    <h3 id="selected-name" aria-live="polite"></h3>
+    <button type="button" data-close aria-label="Close stamp" title="Close" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+    </button>
+  </header>
+  <TorusStampCard stamp={selected} gallery>
+    <div data-selected-shape></div>
+  </TorusStampCard>
+  <div data-inspector-options></div>
+</dialog>
+
+<script>
+  import { setUpGallery } from "../scripts/stamp-gallery";
+  setUpGallery();
+</script>
+
 <style>
-  .stamp-gallery { container-type: inline-size; }
+  .stamp-heading { display: flow-root; margin: 0 0 1.2rem; }
+  .stamp-heading p { clear: both; margin: .5rem 0 0; text-wrap: pretty; }
+  h2 {
+    float: left;
+    margin: 0;
+    font: 700 clamp(1.4rem, 2.5vw, 2rem)/2.75rem var(--font-sans);
+    letter-spacing: -.035em;
+  }
+  .stamp-options:not([hidden]) {
+    display: flex;
+    width: fit-content;
+    margin: 0 auto 1rem;
+    align-items: center;
+    gap: .85rem;
+    padding: 0 .75rem;
+    border-radius: .4rem;
+    background: var(--paper);
+    font: 500 .875rem/1.4 var(--font-sans);
+  }
+  :global(.stamp-collection #make-a-stamp), #stamp-gallery { scroll-margin-top: 1rem; }
+  .stamp-options label, .hit-key, .hit-key > span:not(.sr-only) { display: inline-flex; align-items: center; }
+  .stamp-options label { gap: .4rem; min-height: 2.75rem; cursor: pointer; }
+  .hit-key { gap: .6rem; font-size: .8rem; }
+  .hit-key > span:not(.sr-only) { gap: .23rem; }
+  .hit-key i { width: .76rem; height: .76rem; }
+  .stamp-options:not(:has(#stamp-colors:checked)) .hit-key { display: none; }
+  @media (max-width: 32rem) {
+    .stamp-options:not([hidden]) {
+      display: grid;
+      grid-template-columns: auto auto;
+      column-gap: 1rem;
+      row-gap: 0;
+    }
+    .hit-key { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; padding-bottom: .48rem; }
+  }
+  .stamp-options input { width: 1rem; height: 1rem; accent-color: var(--ink); }
+  .stamp-options input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  @media print { .stamp-options:not([hidden]) { display: none; } }
   .stamp-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2.75rem clamp(1.25rem, 3cqw, 2.5rem);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(1.1rem, 2.5cqw, 1.8rem);
   }
-  @container (min-width: 34rem) {
-    .stamp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stamp-grid a {
+    display: block;
+    position: relative;
+    text-decoration: none;
+    color: var(--ink);
+    cursor: zoom-in;
   }
-  @container (min-width: 52rem) {
-    .stamp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stamp-grid img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  /* All five hit colors fall below mid-gray, while the background stays white. */
+  :global(.stamp-collection:has(#stamp-colors:not(:checked))) .stamp-grid img {
+    filter: grayscale(1) brightness(.85) contrast(30);
+  }
+  .stamp-label {
+    display: flex;
+    position: absolute;
+    bottom: .6rem;
+    left: 50%;
+    transform: translateX(-50%);
+    align-items: center;
+    gap: .42rem;
+    width: max-content;
+    max-width: 94%;
+    padding: .3rem .7rem .3rem .4rem;
+    border-radius: .42rem;
+    box-shadow: 0 2px 12px #0002;
+    background: white;
+    font: 550 .85rem/1.25 var(--font-sans);
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .stamp-label :global(svg) { width: 2.25rem; height: 2.25rem; flex: none; }
+  .stamp-grid a:focus-visible .stamp-label { visibility: visible; }
+  @media (hover: hover) { .stamp-grid a:hover .stamp-label { visibility: visible; } }
+  @container (max-width: 54rem) { .stamp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (max-width: 35rem) { .stamp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; } }
+
+  :global(body:has(#stamp-inspector[open])) { overflow: hidden; }
+  #stamp-inspector {
+    width: min(96vw, 33rem, max(21rem, 100dvh - 21rem));
+    max-width: 96vw;
+    max-height: 96dvh;
+    padding: .65rem 1.3rem .9rem;
+    margin: auto;
+    border: 0;
+    border-radius: .75rem;
+    background: white;
+    color: var(--ink);
+    overscroll-behavior: contain;
+  }
+  #stamp-inspector::backdrop { background: #12142680; }
+  header {
+    position: sticky;
+    top: -.65rem;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    background: white;
+  }
+  header h3 {
+    flex: 1;
+    margin: 0 2.85rem 0 .4rem;
+    text-align: center;
+    font: 650 1.12rem/1.16 var(--font-sans);
+    letter-spacing: -.018em;
+  }
+  header button {
+    display: grid;
+    place-items: center;
+    width: 2.45rem;
+    min-height: 2.65rem;
+    border-radius: .4rem;
+    cursor: pointer;
+  }
+  header button:hover { background: var(--paper-deep); }
+  header button:focus-visible, .stamp-grid a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  header svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  [data-selected-shape] { grid-column: 2; }
+  #stamp-inspector :global(.stamp-card .round-controls:not([hidden])) { grid-template-rows: auto minmax(1lh, auto); }
+  [data-inspector-options] .stamp-options { margin-bottom: 0; padding: 0; }
+  @media (max-width: 32rem) {
+    #stamp-inspector { padding: .4rem .9rem .65rem; }
+    header { top: -.4rem; }
+    header h3 { margin-right: .4rem; font-size: 1rem; }
   }
 </style>

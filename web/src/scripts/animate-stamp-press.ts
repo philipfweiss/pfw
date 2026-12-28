@@ -1,5 +1,5 @@
 import { preparePress, type Placement, type PreparedPress, type PressInput } from './stamp-press-frames';
-
+import { colorMark, hitColors, hitIndex } from './stamp-colors';
 import type { StampCloseUp } from './stamp-close-up';
 
 interface Options {
@@ -9,6 +9,7 @@ interface Options {
   cells: number[][];
   size: number;
   operandRound?: number;
+  colorRound?: number;
   signal?: AbortSignal;
   onPhase?: (text: string) => void;
 }
@@ -52,9 +53,9 @@ async function getFrames(input: PressInput, signal?: AbortSignal): Promise<Prepa
   return preparePress(input);
 }
 
-export async function animateStampPress({ canvas, closeUp, source, cells, size, operandRound = 1, signal, onPhase }: Options) {
+export async function animateStampPress({ canvas, closeUp, source, cells, size, operandRound = 1, colorRound, signal, onPhase }: Options) {
   const animated = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const press = await getFrames({ source, cells, size, operandRound, animated }, signal);
+  const press = await getFrames({ source, cells, size, operandRound, animated, colorRound }, signal);
   if (signal?.aborted) throw abortError();
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Could not draw the stamp press.');
@@ -62,11 +63,17 @@ export async function animateStampPress({ canvas, closeUp, source, cells, size, 
   const raster = context.createImageData(size, size);
   raster.data.fill(255);
 
+  const colorHits = colorRound !== undefined && operandRound === 1;
   const paint = (frame: Placement, stage: 'place' | 'cancel') => {
     const evenGray = stage === 'place' ? 137 : 222;
     const gray = (hits: number) => hits === 0 ? 255 : hits & 1 ? 0 : evenGray;
     for (let i = 0; i < frame.hits.length; i++) {
-      raster.data[4 * i] = raster.data[4 * i + 1] = raster.data[4 * i + 2] = gray(frame.hits[i]);
+      const n = frame.hits[i];
+      if (colorHits && (n & 1)) {
+        colorMark(raster.data, i, n);
+      } else {
+        raster.data[4 * i] = raster.data[4 * i + 1] = raster.data[4 * i + 2] = gray(n);
+      }
     }
     // Powered products store parity on the board and exact counts in the crop.
     // Show those same counts as gray/black in the outlined part of the board.
@@ -80,24 +87,26 @@ export async function animateStampPress({ canvas, closeUp, source, cells, size, 
       }
     }
     context.putImageData(raster, 0, 0);
-    closeUp.draw(region, size, stage, frame.detailHits, frame.origin);
+    const colors = colorHits ? Array.from(frame.detailHits, n => hitColors[hitIndex(n)]) : undefined;
+    closeUp.draw(region, size, stage, frame.detailHits, frame.origin, colors);
   };
 
   for (const frame of press.placements) {
     paint(frame, 'place');
     const copies = `${numbers.format(frame.placed)} of ${numbers.format(press.total)} ${press.total === 1 ? 'copy' : 'copies'}`;
     onPhase?.(operandRound === 1 ? copies : `${copies} of round ${operandRound}`);
-    await sleep(190, signal);
+    await sleep(480, signal);
   }
   const last = press.placements.at(-1);
   if (last && press.hasEvenHits) {
     onPhase?.('Gray squares have even hits and clear.');
-    await sleep(260, signal);
+    await sleep(650, signal);
     paint(last, 'cancel');
-    await sleep(320, signal);
+    await sleep(450, signal);
   }
   if (signal?.aborted) throw abortError();
   context.putImageData(new ImageData(new Uint8ClampedArray(press.rgba), size, size), 0, 0);
-  closeUp.draw(press.detail, size, 'final', press.detailHits);
+  if (colorRound !== undefined) closeUp.showStill(new Uint8ClampedArray(press.rgba), size, press.detail);
+  else closeUp.draw(press.detail, size, 'final', press.detailHits);
   return { rgba: press.rgba, count: press.count };
 }

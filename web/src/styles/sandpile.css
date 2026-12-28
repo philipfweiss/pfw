@@ -18,7 +18,7 @@
   .blog-article {
     display: grid;
     max-width: 66rem;
-    grid-template-areas: "heading" "lead" "demo" "outcome" "sum" "addition" "question" "difference" "recurrence" "intro" "zero" "playground";
+    grid-template-areas: "heading" "lead" "demo" "outcome" "sum" "addition" "group" "pair" "recurrence" "identity" "examples" "intro" "zero" "notes" "question" "check" "playground";
     grid-template-columns: minmax(0, 1fr);
   }
   .blog-head { grid-area: heading; margin: 0 0 1.35rem; text-align: left; }
@@ -39,32 +39,87 @@
     justify-self: center;
     margin: 0;
   }
-  .pile-sum, .addition, .pile-question, .difference, .pile-intro, .blog-prose > #sandpile-zero { margin-top: clamp(2.75rem, 5cqw, 4rem); }
-  .pile-intro h2, .pile-sum h2, .pile-question h2 { margin: 0 0 1.15rem; font: 700 clamp(1.55rem, 2.5vw, 2rem)/1.2 var(--font-sans); letter-spacing: -.035em; }
+  .pile-sum, .addition, .pile-group, .pile-pair, .pile-identity, .small-sum, .pile-question, .pile-intro, .blog-prose > #sandpile-zero { margin-top: clamp(2.75rem, 5cqw, 4rem); }
+  .blog-prose :is(.pile-group, .pile-identity, .pile-sum, .pile-question) h2 { margin: 0 0 1.15rem; font: 700 clamp(1.55rem, 2.5vw, 2rem)/1.2 var(--font-sans); letter-spacing: -.035em; }
 
 }
-.pile-intro { grid-area: intro; }
-.pile-question { grid-area: question; }
+.pile-group { grid-area: group; }
+.pile-identity { grid-area: identity; align-self: center; }
+.pile-intro { grid-area: intro; align-self: end; }
+.pile-question { grid-area: question; align-self: center; }
 .pile-recurrence { grid-area: recurrence; }
-.pile-recurrence p:last-child { margin-bottom: 0; }
+
 .pile-equation {
   display: block;
   math { display: block math; margin: 0; }
+  /* Native MathML brackets stay one line tall in some system math fonts. */
+  mo[fence] { font-size: 0; }
+  mtable {
+    border-inline: .075em solid currentColor;
+    --tip: linear-gradient(currentColor, currentColor);
+    background: var(--tip) left top, var(--tip) left bottom, var(--tip) right top, var(--tip) right bottom;
+    background-size: .22em .075em;
+    background-repeat: no-repeat;
+  }
   mtd { padding: .18em .36em; }
 }
-.pile-intro > .pile-equation { margin: 1.35rem auto; font-size: 1.18rem; }
-.difference {
-  grid-area: difference; align-self: center; justify-self: center;
-  width: min(100%, 26rem); font-size: 1.28rem; margin: 0;
-  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-top: 2rem; }
-  svg { display: block; width: min(100%, 10rem); margin: 0 auto .85rem; filter: drop-shadow(0 .4rem .28rem #19201e24); }
+.pile-question .pile-equation { margin: 1.2rem auto; font-size: clamp(1rem, 2cqw, 1.23rem); }
+.pile-pair {
+  grid-area: pair;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 26rem);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  font-size: 1.25rem;
 }
-
-.pile-intro, .pile-outcome, .pile-question, .pile-recurrence {
+.pile-tile {
+  display: block;
+  width: 100%;
+  margin-inline: auto;
+  filter: drop-shadow(0 .32rem .26rem #19201e24);
+  rect.unstable { fill: #ffd7b9; }
+}
+.small-sum {
+  width: min(100%, 26rem);
+  align-self: center;
+  justify-self: center;
+  &.identity { grid-area: examples; }
+  &.subtraction { grid-area: check; }
+  .pile-tile { width: min(100%, 16.5rem); }
+  .choose-pile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .9rem;
+    font-weight: 550;
+    span { width: 7rem; text-align: center; }
+  }
+  .calculation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(.45rem, 1.5cqw, 1rem);
+    font-size: clamp(1rem, 3.6cqw, 1.25rem);
+    margin-bottom: 1.15rem;
+    [data-operation] { text-align: center; width: 1.1em; }
+    .outcome { display: grid; place-items: center; }
+    .outcome > span { grid-area: 1 / 1; }
+    .pending { visibility: hidden; }
+    mtd.unstable { background: #ffd7b9; color: #7d2909; }
+  }
+  .movie .phase { min-width: 10rem; }
+}
+.pile-group, .pile-identity, .pile-intro, .pile-outcome, .pile-question, .pile-recurrence {
   min-width: 0;
   p { margin-bottom: .9em; text-wrap: pretty; }
+}
+:is(.pile-recurrence, .pile-question, .pile-identity) p:last-child { margin-bottom: 0; }
+.pile-notes { grid-area: notes; align-self: start; }
+.pile-notes, .pile-question {
   summary { cursor: pointer; font-size: .94rem; font-weight: 580; padding-block: .3rem; }
-  details p { font-size: .95rem; margin-block: .55rem; }
+  details p { font-size: .95rem; margin-block: .55rem; text-wrap: pretty; }
   var { font-family: Georgia, serif; }
   button {
     display: inline-block; text-decoration: underline; text-underline-offset: .2em; cursor: pointer;
@@ -93,19 +148,20 @@
 @container (min-width: 54rem) {
   .blog-reader:has(#sandpile-zero) .blog-article {
     grid-template-columns: 1.08fr 1fr;
-    grid-template-rows: auto auto 1fr auto auto auto auto auto;
+    grid-template-rows: auto auto 1fr;
     column-gap: clamp(2.5rem, 6cqw, 5rem);
-    grid-template-areas: "heading demo" "lead demo" "outcome demo" "sum addition" "question difference" "recurrence difference" "intro zero" "playground playground";
+    grid-template-areas: "heading demo" "lead demo" "outcome demo" "sum addition" "group pair" "recurrence pair" "identity examples" "intro zero" "notes zero" "question check" "playground playground";
   }
 }
 @container (max-width: 53.999rem) {
   .blog-reader:has(#sandpile-zero) .blog-article { max-width: 43rem; }
-  .blog-reader:has(#sandpile-zero) .blog-prose > #sandpile-zero { margin-top: 1.5rem; }
+  .blog-reader:has(#sandpile-zero) .blog-prose > #sandpile-zero { margin-top: 0; }
+  .pile-notes { margin-top: 1rem; }
   .blog-reader:has(#sandpile-zero) .avalanche { margin: .35rem 0 1.4rem; }
   .blog-reader:has(#sandpile-zero) .addition { margin-top: .25rem; }
-  .blog-reader:has(#sandpile-zero) .difference { margin: .6rem 0 1.6rem; }
-  .difference .answers { margin-top: 1rem; }
-  .difference svg { width: min(88%, 8.75rem); }
+  .blog-reader:has(#sandpile-zero) .pile-pair { margin: 0 0 1.5rem; max-width: 23rem; }
+  .blog-reader:has(#sandpile-zero) .small-sum { margin-top: .9rem; }
+  .small-sum .pile-tile { width: min(100%, 14rem); }
 }
 .sand-explorer {
   min-width: 0;
@@ -282,7 +338,7 @@ body:has(#pile-viewer[open]) { overflow: hidden; }
     .stats, .order, .feedback { font-size: .79rem; }
     select, input[type="number"] { font-size: 1rem; }
   }
-  .pile-intro > .pile-equation, .difference { font-size: 1.07rem; }
+
   #sandpile-zero .control-line label { display: block; font-size: 0; }
   #sandpile-zero .zero-tools { gap: .3rem; }
   #sandpile-zero .zero-tools button { font-size: .82rem; padding: .4rem .25rem; }
