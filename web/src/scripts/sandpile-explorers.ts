@@ -202,7 +202,6 @@ function setUpGallery() {
   const root = document.getElementById("pile-viewer") as HTMLDialogElement;
   const view = boardView(root, "Sandpile");
   const title = document.getElementById("preset-name")!;
-  const caption = document.getElementById("recipe-caption")!;
   const status = root.querySelector<HTMLElement>(".feedback")!;
   const replay = button("replay-pile");
   const mode = button("surface-toggle");
@@ -259,7 +258,6 @@ function setUpGallery() {
       const { left, right, top, height } = el.getBoundingClientRect();
       const example = picture(i);
       popup.querySelector("strong")!.textContent = example.name;
-      popup.querySelector("p")!.textContent = example.caption;
       popup.hidden = false;
       const gap = 14, width = popup.offsetWidth, h = popup.offsetHeight;
       let x = right + gap, y = top + (height - h) / 2;
@@ -304,9 +302,7 @@ function setUpGallery() {
   function choose(i: number, surface = root.open && !model.hidden) {
     hidePreview();
     chosen = i;
-    const recipe = picture(i);
-    title.textContent = recipe.name;
-    caption.textContent = recipe.caption;
+    title.textContent = picture(i).name;
     if (!root.open) root.showModal();
     showResult(surface);
     root.scrollTop = 0;

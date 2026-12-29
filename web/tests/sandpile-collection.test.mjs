@@ -15,8 +15,8 @@ test("all 120 gallery images show distinct group zeros on their own surfaces", (
   assert.equal(new Set(collection.map(board => board.name)).size, previews.length);
   const counts = {};
   for (const [i, board] of collection.entries()) {
-    const { name, surface, caption, colors } = board;
-    assert.ok(name && caption && colors.length === 5, name);
+    const { name, surface, colors } = board;
+    assert.ok(name.trim() && colors.length === 5, name);
     counts[surface] = (counts[surface] ?? 0) + 1;
     const mask = board.mask(side);
     const cells = readPile(previews[i]);

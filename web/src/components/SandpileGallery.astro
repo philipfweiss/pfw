@@ -10,25 +10,23 @@ const settled = previews.trim().split("\n");
   <h2 id="gallery-title">Sandpile gallery</h2>
   <p class="gallery-intro">Here are some of my favorite sandpile zeros. Hover over an image or tap it to see the surface it’s defined on.</p>
   <div class="recipes">
-    {collection.map(({ name, caption }, i) =>
-      <button type="button" data-recipe={i} aria-label={name} aria-description={caption} aria-haspopup="dialog">
+    {collection.map(({ name }, i) =>
+      <button type="button" data-recipe={i} aria-label={name} aria-haspopup="dialog">
         <canvas width={side} height={side} aria-hidden="true" data-initial={settled[i]}></canvas>
       </button>)}
   </div>
   <div id="surface-preview" hidden aria-hidden="true">
     <canvas class="surface" width="576" height="424"></canvas>
     <strong></strong>
-    <p></p>
   </div>
 
-  <dialog id="pile-viewer" aria-labelledby="preset-name" aria-describedby="recipe-caption">
+  <dialog id="pile-viewer" aria-labelledby="preset-name">
     <div class="viewer-header">
       <button id="previous-pile" class="icon" aria-label="Previous sandpile"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></button>
       <h3 id="preset-name" aria-live="polite"></h3>
       <button id="next-pile" class="icon" aria-label="Next sandpile"><svg viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></svg></button>
       <button id="close-pile" class="icon" aria-label="Close" autofocus><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
     </div>
-    <p id="recipe-caption"></p>
     <canvas class="surface" width="960" height="960" tabindex="0" role="img" aria-description="Drag or use the arrow keys to rotate the surface." hidden></canvas>
     <SandpileFigure gallery />
     <div class="playback">

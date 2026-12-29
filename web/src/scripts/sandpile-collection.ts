@@ -1,7 +1,6 @@
 import { palettes } from "./sandpile.ts";
 import { outlines } from "./sandpile-outlines.ts";
 import { wrapped } from "./sandpile-wrap-designs.ts";
-import { captions } from "./sandpile-captions.ts";
 import type { Surface } from "./sandpile-wrapped.ts";
 
 export const side = 111;
@@ -80,13 +79,10 @@ const boards = new Map<string, Design>();
 for (const flat of outlines) boards.set(flat.name, { ...flat, surface: "plane" });
 for (const curved of wrapped) boards.set(curved.name, curved);
 
-export const collection = layout.map(([name, palette]) => {
-  const design = boards.get(name)!;
-  return {
-    ...design, colors: palettes[palette],
-    caption: captions[design.surface === "plane" ? name : design.surface],
-  };
-});
+export const collection = layout.map(([name, palette]) => ({
+  ...boards.get(name)!,
+  colors: palettes[palette],
+}));
 
 // Replay zero plus zero on the same graph as the thumbnail.
 export function doubleZero(zero: Uint8Array) {

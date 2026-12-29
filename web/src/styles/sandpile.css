@@ -287,8 +287,7 @@ body:has(#pile-viewer[open]) { overflow: hidden; }
     color: var(--ink); background: white; border-radius: .55rem;
     box-shadow: 0 6px 32px #16213329, 0 2px 6px #16213314;
   }
-  #surface-preview strong { display: block; font-size: 1.04rem; margin-top: .55rem; }
-  #surface-preview p { margin: .25rem 0 0; font-size: .89rem; line-height: 1.45; text-wrap: pretty; }
+  #surface-preview strong { display: block; font-size: 1.04rem; margin-top: .55rem; text-align: center; text-wrap: balance; }
   canvas.surface {
     display: block; width: 100%; height: auto;
     filter: drop-shadow(0 .45rem .35rem #14233726);
@@ -298,19 +297,15 @@ body:has(#pile-viewer[open]) { overflow: hidden; }
 
   #pile-viewer {
     color: var(--ink); background: white;
-    width: min(96vw, 38rem, max(19rem, 100dvh - 15rem));
+    width: min(96vw, 38rem, max(19rem, 100dvh - 11rem));
     max-height: 96dvh; max-width: 96vw; overflow: auto; overscroll-behavior: contain;
     border: 0; padding: .6rem 1.2rem 1.2rem;
   }
   #pile-viewer::backdrop { background: #10161eda; }
-  .viewer-header { display: flex; gap: .5rem; align-items: center; justify-content: center; position: relative; }
+  .viewer-header { display: flex; gap: .5rem; align-items: center; justify-content: center; position: relative; margin-bottom: .5rem; }
   #preset-name {
     display: grid; align-items: center; min-height: 2.8em; width: calc(100% - 10.4rem);
     text-align: center; text-wrap: balance; font-size: 1.1rem; font-weight: 620;
-  }
-  #recipe-caption {
-    display: grid; align-items: center; margin: .1rem 0 .75rem; min-height: 4.2em;
-    color: var(--faded); font-size: .9rem; text-align: center; text-wrap: balance;
   }
   #close-pile { position: absolute; right: -.4rem; top: 50%; transform: translateY(-50%); }
   .playback { display: flex; align-items: center; gap: .85rem; }
@@ -343,7 +338,6 @@ body:has(#pile-viewer[open]) { overflow: hidden; }
   #sandpile-zero .zero-tools { gap: .3rem; }
   #sandpile-zero .zero-tools button { font-size: .82rem; padding: .4rem .25rem; }
   #playground #pile-viewer { padding: .5rem .9rem 1rem; }
-  #playground #recipe-caption { min-height: 4.2em; font-size: .85rem; }
   #playground #preset-name { font-size: 1.02rem; width: calc(100% - 9.4rem); }
   #playground .viewer-header { gap: .1rem; }
   #playground .playback, #playground .playback .movie { gap: .5rem; }
