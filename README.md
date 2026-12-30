@@ -27,13 +27,14 @@ preview a post in the dev server and omit its page from production builds.
 
 ## The portrait
 
-`web/public/portrait.jpg` is the painting; `web/public/portrait-mask.png` is its
-figure/background segmentation (u2net_human_seg), precomputed. Everything else —
-the graphite sketch, the region segmentation, the brush planning — happens in the
-browser (`web/src/scripts/portrait.js`). To swap the photo, run
-`python3 tools/new_portrait.py path/to/new-painting.jpg` (crops, resizes, and
-regenerates the mask; see its docstring), then adjust the region classifier's
-color rules in `classify()` if the scene changes.
+`web/public/portrait.jpg` is the painting. The browser uses
+`web/public/portrait-mask.png` as the figure mask. It derives the pencil sketch
+and generates brushstrokes from the painting.
+
+To swap the painting, run `python3 tools/new_portrait.py path/to/new-painting.jpg`
+to crop and resize it and regenerate the mask. Watch a full replay in the dev
+server. If the new scene needs different color rules, adjust `classify()` in
+`web/src/scripts/portrait.js`.
 
 The painting is alive in small ways, all in `portrait.js`:
 

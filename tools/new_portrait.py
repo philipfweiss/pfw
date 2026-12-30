@@ -13,10 +13,8 @@ Usage:
   pip install rembg pillow          # one-time; pulls the model on first run
   python3 tools/new_portrait.py path/to/new-painting.jpg
 
-Then eyeball the result: run the dev server and watch a full paint. If the
-new painting's scene differs (no pool, different lighting), also revisit
-classify() in web/src/scripts/portrait.js, whose color rules decide which
-pigment pass paints which region, and the caption/pigment names in planAll().
+Run the dev server and watch a full replay. If the new scene needs different
+color rules, adjust classify() in web/src/scripts/portrait.js.
 """
 
 import sys
@@ -50,13 +48,14 @@ def main() -> None:
     # figure/background mask, same model as the original assets
     session = new_session("u2net_human_seg")
     mask = remove(img, session=session, only_mask=True)
-    mask = mask.resize((SIZE // 2, SIZE // 2), Image.LANCZOS)  # plenty for the 250px cell grid
+    mask = mask.resize((SIZE // 2, SIZE // 2), Image.LANCZOS)
     mask.save(PUB / "portrait-mask.png")
     print(f"wrote {PUB / 'portrait-mask.png'}")
 
-    print("\nnext: cd web && npm run dev, watch a full paint, and check the")
-    print("region rules in classify() if the scene changed. Then regenerate")
-    print("the social card (tools/make_og.mjs) and apple-touch-icon:")
+    print("\nRun cd web && npm run dev and watch a full replay.")
+    print("Check classify() in web/src/scripts/portrait.js if the scene changed.")
+    print("Regenerate the social card with node tools/make_og.mjs against the running preview.")
+    print("Regenerate the Apple touch icon with the following command.")
     print("  sips -s format png -z 180 180 web/public/portrait.jpg --out web/public/apple-touch-icon.png")
 
 
